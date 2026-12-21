@@ -212,7 +212,8 @@
    // All entities are depth sorted by vertical tile position; collision logic is unchanged.
    let list=[];
    for(let e of z.entities){if(!live(e))continue;let p=pos(e),x=(p.x-cam.x)*T,y=(p.y-cam.y)*T;if(tileVisible(x,y))list.push({y:y+12,draw:()=>mapEntity(ctx,e,x,y,t)})}
-   for(let [i,id] of s.activeParty.entries()){let p=followers[i+1]||{x:s.x-1-i,y:s.y+1};let x=(p.x-cam.x)*T+12,y=(p.y-cam.y)*T+12;list.push({y,draw:()=>detailedPerson(ctx,x,y,'party',p.face||[0,1],t-lastMove<200?t/65:0)})}
+   for(let [i,id] of effectiveParty().entries()){let p=followers[i+1]||{x:s.x-1-i,y:s.y+1};let x=(p.x-cam.x)*T+12,y=(p.y-cam.y)*T+12;list.push({y,draw:()=>detailedPerson(ctx,x,y,'party',p.face||[0,1],t-lastMove<200?t/65:0)})}
+   if(z.id==='ravine'&&s.chapter2.rescue&&!s.chapter2.escort){let i=effectiveParty().length+1,p=followers[i]||{x:s.x,y:s.y+1};let x=(p.x-cam.x)*T+12,y=(p.y-cam.y)*T+12;list.push({y,draw:()=>{detailedPerson(ctx,x,y,'party',p.face||[0,1],t-lastMove<200?t/65:0);textPixel(ctx,'SCOUT',x,y-20,'#c0f0e4',6)}})}
    const hx=(s.x-cam.x)*T+12,hy=(s.y-cam.y)*T+12;
    list.push({y:hy,draw:()=>detailedPerson(ctx,hx,hy,'hero',s.face,t-lastMove<200?t/65:0)});list.sort((a,b)=>a.y-b.y);for(let item of list)item.draw();
    if(isDungeon(z.id)){let g=ctx.createRadialGradient(hx,hy,18,hx,hy,Math.max(W,H)*.64);g.addColorStop(0,'#07142116');g.addColorStop(.55,'#07142145');g.addColorStop(1,'#06111ad7');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
@@ -226,6 +227,7 @@
      if(e.type==='loot')glow(ctx,x,y,14,'#ffcc6f63',.8);
      if(e.type==='spren')sylGlow(ctx,x,y,t,1);
    }
+
    if(s.syl&&!s.sylForm)sylGlow(ctx,hx+15,hy-9,t,1);
    const vignette=ctx.createRadialGradient(W*.5,H*.48,Math.min(W,H)*.34,W*.5,H*.48,Math.max(W,H)*.79);vignette.addColorStop(0,'#0000');vignette.addColorStop(1,'#040a177d');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
    // drifting grit, sparks and floating dust, lower-density on mobile.
@@ -286,12 +288,14 @@
    let hx=110,ex=b.enemy.kind==='brute'?345:365,hy=247,ey=247,heroPose=b.guard?'guard':'idle',enemyPose=b.enemyGuard?'guard':'idle',heroFlash=false,enemyFlash=false,heroTilt=0,enemyTilt=0,heroSquash=1,enemySquash=1;
    if(a){if(heroSide)heroPose=a.kind;else enemyPose=a.kind;
      if(attack){let amount=Math.sin(p*Math.PI)*(b.enemy.kind==='brute'?86:112);if(heroSide){hx+=amount;heroTilt=-.14*Math.sin(p*Math.PI)}else{ex-=amount;enemyTilt=.14*Math.sin(p*Math.PI)}
-       if(impact){let recoil=Math.sin((p-.43)/.40*Math.PI)*20;if(heroSide){ex+=recoil*(a.outcome==='dodge'?1.8:1);enemyFlash=a.outcome!=='dodge'&&a.outcome!=='block'&&Math.floor(p*32)%2===0;enemyTilt=.09*recoil/20;if(a.outcome==='block')enemySquash=.96}else{hx-=recoil*(a.outcome==='dodge'?1.8:1);heroFlash=a.outcome!=='dodge'&&a.outcome!=='block'&&Math.floor(p*32)%2===0;heroTilt=-.09*recoil/20;if(a.outcome==='block')heroSquash=.96}}
+       if(impact){let recoil=Math.sin((p-.43)/.40*Math.PI)*20;if(heroSide){ex+=recoil*(a.outcome==='dodge'?1.8:1);enemyFlash=a.outcome!=='dodge'&&a.outcome!=='block'&&Math.floor(p*32)%2===0;enemyTilt=.09*recoil/20;if(a.outcome==='block')enemySquash=.96}else if(a.target!=='scout'){hx-=recoil*(a.outcome==='dodge'?1.8:1);heroFlash=a.outcome!=='dodge'&&a.outcome!=='block'&&Math.floor(p*32)%2===0;heroTilt=-.09*recoil/20;if(a.outcome==='block')heroSquash=.96}}
      }
      if(a.kind==='run')hx-=Math.sin(p*Math.PI/2)*(a.outcome==='escape'?180:35);
    }
    if(!reduced.matches){for(let i=0;i<26;i++){let px=(hash(i,61)*W+t*.009*(i%3+1))%W,py=77+hash(i,82)*195+Math.sin(t/740+i)*5;basic(ctx,px,py,i%4===0?1.5:.65,i%4===0?1.5:.65,i%3===0?'#f9d7a66c':'#c7eaff42')}}
-   if(!b.guild)for(let [i,id] of s.activeParty.entries()){let xx=21+i*22;shadow(ctx,xx,ey+5,15,3);if(!cutout(ctx,'hero',xx,ey+4,42,48,{opacity:.88,tint:i%2?'hue-rotate(25deg) saturate(.63)':'hue-rotate(-24deg) saturate(.68)'}))sprite(ctx,xx,ey+3,'party',1,.73,'idle',t/600)}
+   if(!b.guild)for(let [i,id] of effectiveParty().entries()){let xx=21+i*22;shadow(ctx,xx,ey+5,15,3);if(!cutout(ctx,'hero',xx,ey+4,42,48,{opacity:.88,tint:i%2?'hue-rotate(25deg) saturate(.63)':'hue-rotate(-24deg) saturate(.68)'}))sprite(ctx,xx,ey+3,'party',1,.73,'idle',t/600)}
+
+   if(b.protectiveCharges>0)glow(ctx,hx,hy-54,57,'#7cd9ff80',.9);
    shadow(ctx,hx,hy+1,47,9);shadow(ctx,ex,ey,b.enemy.kind==='brute'?90:47,b.enemy.kind==='brute'?15:9);
    const heroDef=b.done&&b.result==='loss',enemyDef=b.done&&b.result==='win';
    const shapeWeapon=ITEMS[s.equip.weapon]?.shape,heroAtlas=shapeWeapon==='spear'||!ITEMS[s.equip.weapon];
@@ -301,6 +305,7 @@
    const enKey=b.guild?(b.enemy.className==='warden'?'hero':b.enemy.className==='ranger'?'bandit':null):b.enemy.kind,brute=b.enemy.kind==='brute';if(!enKey||!cutout(ctx,enKey,ex,ey,brute?246:150,brute?190:160,{flash:enemyFlash,flip:b.guild&&b.enemy.className==='warden',tilt:enemyDef?-.72:enemyTilt,squash:enemySquash,opacity:enemyDef?.36:1,tint:b.guild?'hue-rotate(145deg) saturate(.55)':''})){
      ctx.save();if(enemyDef)ctx.globalAlpha=.38;sprite(ctx,ex,ey,b.enemy.kind,-1,brute?2.7:2.35,enemyPose,a&&!heroSide?p:t/600,enemyFlash);ctx.restore();
    }
+   if(b.escort){let sx=208,sy=255,scoutFlash=a?.target==='scout'&&impact&&Math.floor(p*32)%2===0;shadow(ctx,sx,sy+2,19,4);if(b.escortThreat)glow(ctx,sx,sy-30,31,'#eb7b4266',1);if(!cutout(ctx,'hero',sx,sy,62,73,{opacity:b.escortHP>0?.96:.4,flash:scoutFlash,tint:'saturate(.5) hue-rotate(38deg)'}))sprite(ctx,sx,sy,'party',1,.9,'idle',t/600,scoutFlash);basic(ctx,sx-25,sy-83,50,16,'#0b1b2be6');textPixel(ctx,'SCOUT',sx,sy-75,'#f4e4c2',7);basic(ctx,sx-21,sy-72,42,3,'#080e16');basic(ctx,sx-21,sy-72,42*b.escortHP/60,3,b.escortThreat?'#ffb278':'#80d6ab')}
    if(s.syl&&!s.sylForm)sylGlow(ctx,hx-45,hy-119,t,1.5);
    if(s.sylForm){glow(ctx,hx+44,hy-95,32,'#6ccfff8f',.8);for(let i=0;i<4;i++)basic(ctx,hx+38+hash(i,9)*20,hy-92+Math.sin(t/230+i)*9,1.7,1.7,'#d5fcff')}
    if(a){
@@ -311,8 +316,8 @@
    }
    let st=stats();panel(ctx,9,9,164,51,'Kaladin',s.hp,st.hp,s.mp,st.mp,false);panel(ctx,307,9,164,b.guild?51:39,b.enemy.name,b.hp,b.enemy.hp,b.guild?b.enemyMp:null,b.enemy.mp,true);
    if(b.enemy.level){ctx.font='bold 8px Georgia,serif';ctx.textAlign='right';ctx.fillStyle='#ffe4b3';ctx.fillText('LV '+b.enemy.level,464,b.guild?69:58)}
-   b.floats=(b.floats||[]).filter(f=>t-f.start<1300);for(let f of b.floats){let pp=(t-f.start)/1300,px=f.side==='hero'?hx:ex;ctx.save();ctx.globalAlpha=1-pp*.65;ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#101722';ctx.strokeText(f.text,px,112-pp*42);ctx.fillStyle=f.color;ctx.fillText(f.text,px,112-pp*42);ctx.restore()}
-   const text=b.done?(b.result==='win'?'VICTORY':b.result==='escape'?'ESCAPED':'PASSED OUT'):b.busy?'ACTION':who()==='hero'?'YOUR TURN':'ENEMY TURN';
+   b.floats=(b.floats||[]).filter(f=>t-f.start<1300);for(let f of b.floats){let pp=(t-f.start)/1300,px=f.side==='scout'?208:f.side==='hero'?hx:ex;ctx.save();ctx.globalAlpha=1-pp*.65;ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#101722';ctx.strokeText(f.text,px,112-pp*42);ctx.fillStyle=f.color;ctx.fillText(f.text,px,112-pp*42);ctx.restore()}
+   const text=b.done?(b.result==='win'?'VICTORY':b.result==='escape'?'ESCAPED':b.scoutDown?'RESCUE FAILED':'PASSED OUT'):b.busy?'ACTION':who()==='hero'?'YOUR TURN':'ENEMY TURN';
    const y=278;shape(ctx,[[156,y],[324,y],[333,y+10],[324,y+20],[156,y+20],[147,y+10]],'#0d1c2ce8');line(ctx,[[156,y],[324,y],[333,y+10],[324,y+20],[156,y+20],[147,y+10],[156,y]],'#c2a46d',.9);ctx.fillStyle=b.done?'#ffe2a2':'#e1f4ff';ctx.font='bold 12px Georgia,serif';ctx.textAlign='center';ctx.fillText(text,240,y+14);
  };
  // Title art uses the same original landscape atlas, giving the first screen a coherent look.
