@@ -47,7 +47,7 @@
  let ctx=null,master=null,musicGain=null,fxGain=null,noiseBuffer=null,timer=null,scene='town',playingScene=null,step=0,next=0,available=true,unlockPending=null,hidden=false;
  const scheduledMusic=new Set(),scheduledFx=new Set();
  function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{}}
- function level(node,value){if(!node||!ctx)return;try{node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(value,ctx.currentTime,.035)}catch{}}
+ function level(node,value){if(!node||!ctx)return;try{node.gain.cancelScheduledValues(ctx.currentTime);value===0?node.gain.setValueAtTime(0,ctx.currentTime):node.gain.setTargetAtTime(value,ctx.currentTime,.035)}catch{}}
  function gains(){level(master,prefs.muted||hidden?0:1);level(musicGain,prefs.music?prefs.musicVolume/100:0);level(fxGain,prefs.effects?prefs.effectsVolume/100:0)}
  function makeContext(){
   if(ctx)return true;
@@ -89,12 +89,12 @@
   if(!makeContext())return Promise.resolve(false);
   if(ctx.state==='running'){sync();return Promise.resolve(true)}
   // Resume is invoked synchronously within the first real user interaction (including iOS touch).
-  if(!unlockPending){try{const wake=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=.0001;wake.connect(gain);gain.connect(ctx.destination);wake.start();wake.stop(ctx.currentTime+.05);unlockPending=Promise.resolve(ctx.resume()).then(()=>{unlockPending=null;sync();return ctx.state==='running'}).catch(()=>{unlockPending=null;return false})}catch{return Promise.resolve(false)}}return unlockPending;
+  if(!unlockPending){try{const wake=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=.0001;wake.connect(gain);gain.connect(master);wake.start();wake.stop(ctx.currentTime+.05);unlockPending=Promise.resolve(ctx.resume()).then(()=>{unlockPending=null;sync();return ctx.state==='running'}).catch(()=>{unlockPending=null;return false})}catch{return Promise.resolve(false)}}return unlockPending;
  }
  function setScene(id){if(scene!==id){scene=id;sync()}}
  function setPref(k,v){
   if(!(k in defaults))return;const old=prefs[k];prefs[k]=typeof defaults[k]==='boolean'?!!v:bounded(v);save();gains();
-  if(prefs.muted||!prefs.effects||!prefs.effectsVolume)stopNodes(scheduledFx);
+  if(prefs.muted){pauseMusic();stopNodes(scheduledFx)}else if(!prefs.effects||!prefs.effectsVolume)stopNodes(scheduledFx);
   if(old!==prefs[k])sync();
  }
  function tone(f,d=.08,type='square'){if(!ready()||prefs.muted||!prefs.effects||!prefs.effectsVolume)return;voice(f,ctx.currentTime+.012,d,.09,type,'fx');}
