@@ -3,7 +3,7 @@
 (() => {
  const SCALE=2, mobile=matchMedia('(max-width: 650px)'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const origMap=drawMap,origBattle=drawBattle,origFront=frontArt,origMini=miniPerson,origEntity=drawEntity,origDoll=drawPaperdoll,origPortrait=drawPortrait;
- const art=new Image(),sheet=new Image(),tilesArt=new Image();let arenaReady=false,spritesReady=false,tilesReady=false;let cuts={},terrain=null,terrainZone=null,terrainLights=[],terrainWater=[];
+ const art=new Image(),sheet=new Image(),tilesArt=new Image(),walkArt=new Image();walkArt.src='assets/walking.webp';let arenaReady=false,spritesReady=false,tilesReady=false;let cuts={},terrain=null,terrainZone=null,terrainLights=[],terrainWater=[];
  const basic=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
  const shape=(c,p,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<p.length;i++)i?c.lineTo(...p[i]):c.moveTo(...p[i]);c.closePath();c.fill()};
  const line=(c,p,col,width=1)=>{c.strokeStyle=col;c.lineWidth=width;c.beginPath();p.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.stroke()};
@@ -33,6 +33,7 @@
  }
  const groundColors={grass:['#6f7468','#767866','#7a7868','#707365'],path:['#8e7b62','#9c8b70','#aa9778','#8e816d'],ash:['#56565a','#66656a','#777472'],rock:['#26333b','#303e45','#35464b'],floor:['#5d605e','#4d5759','#626561','#656661'],cobble:['#807f78','#918b7e','#a0988b','#716d69']};
  function nativeTile(c,t,gx,gy){
+   if(t==='chasm'||t==='bridge'){basic(c,0,0,48,48,t==='chasm'?'#142635':'#8e6742');if(t==='bridge'){for(let i=0;i<12;i++)basic(c,1,i*4,46,3,i%2?'#b79967':'#94724d');basic(c,0,0,3,48,'#583f2b');basic(c,45,0,3,48,'#583f2b')}else{basic(c,0,0,48,4,'#425360');for(let i=0;i<6;i++)basic(c,i*8,5,2,35,'#1f3544')}return}
    const q=gx*73+gy*167,base=pick(groundColors[t]||groundColors.grass,gx,gy,3);
    if(t==='water'){
      const g=c.createLinearGradient(0,0,48,48);g.addColorStop(0,'#183848');g.addColorStop(1,'#09212e');c.fillStyle=g;c.fillRect(0,0,48,48);
@@ -150,6 +151,7 @@
    brute:['#292b2c','#4d5558','#808477','#b4b2a0','#514632','#9f8869','#c9b18c','#d9ae79']
  };
  function detailedPerson(c,x,y,kind='hero',face=[0,1],step=0,mounted=false,large=false){
+   if(kind==='hero'&&(!battle||ITEMS[s.equip.weapon]?.shape==='spear')&&walkArt.complete&&walkArt.naturalWidth){let col=step?Math.floor(step)%4:0,row=face[1]>0?0:face[1]<0?3:face[0]<0?1:2,sw=walkArt.naturalWidth/4,sh=walkArt.naturalHeight/4;c.save();c.imageSmoothingEnabled=true;c.drawImage(walkArt,col*sw,row*sh,sw,sh,x-16,y-25,32,32);c.restore();return}
    if(mounted){origMini(c,x,y,kind,face,step,mounted);return}
    let p=palettes[kind]||palettes.npc,hero=kind==='hero',back=face[1]<0,side=face[0]!==0,flip=face[0]<0?-1:1;
    const [outline,dark,mid,hi,hair,skin,skinHi,gold]=p;
@@ -194,6 +196,8 @@
    c.save();for(let i=0;i<9;i++){let a=t/1250+i*.8,xx=x+Math.cos(a)*14*scale,py=yy+Math.sin(a)*10*scale;c.globalAlpha=.3+.55*Math.sin(a*2)**2;basic(c,xx,py,1*scale,1*scale,'#aef5ff')}c.restore();
  }
  function mapEntity(c,e,x,y,t){
+   if(e.type==='secret'){if(!flag(e).open)return;basic(c,x,y,24,24,'#5c6868');basic(c,x+1,y+1,22,22,'#667577');return}
+   if(e.type==='bridgepost'){basic(c,x+2,y+7,20,12,'#96724c');for(let i=0;i<4;i++)basic(c,x+3,y+7+i*3,18,2,'#bc9a63');return}
    if(e.type==='enemy'&&(e.enemy==='wolf'||e.enemy==='brute')){
      if(spritesReady&&cuts[e.enemy]){const cut=cuts[e.enemy];const w=e.enemy==='brute'?34:23;const h=Math.min(e.enemy==='brute'?31:19,w*cut.h/cut.w);c.save();c.imageSmoothingEnabled=true;c.drawImage(sheet,cut.x,cut.y,cut.w,cut.h,x+12-w/2,y+22-h,w,h);c.restore();basic(c,x+6,y+2,12,2,'#793f41');return}
    }
@@ -209,6 +213,7 @@
    let sw=Math.min(W,z.w*T),sh=Math.min(H,z.h*T);
    ctx.drawImage(terrain,cam.x*T*SCALE,cam.y*T*SCALE,sw*SCALE,sh*SCALE,0,0,sw,sh);
    for(let [gx,gy] of terrainWater){let x=(gx-cam.x)*T,y=(gy-cam.y)*T;if(!tileVisible(x,y))continue;for(let j=0;j<3;j++){let xx=x+5+hash(gx,gy,j)*12,yy=y+6+(j*5)+Math.sin(t/660+j+gx)*1;basic(ctx,xx,yy,3+hash(gx,j)*4,.6,'#538fa45c')}}
+   for(let e of z.entities)if(e.bridge&&s.bridges?.[e.id]){let a=e.bridge;for(let yy=a.y;yy<a.y+a.h;yy++)for(let xx=a.x;xx<a.x+a.w;xx++){let x=(xx-cam.x)*T,y=(yy-cam.y)*T;basic(ctx,x,y,T,T,'#8e6742');for(let i=0;i<6;i++)basic(ctx,x+1,y+i*4,T-2,3,i%2?'#b79967':'#94724d');basic(ctx,x,y,2,T,'#583f2b');basic(ctx,x+T-2,y,2,T,'#583f2b')}}
    // All entities are depth sorted by vertical tile position; collision logic is unchanged.
    let list=[];
    for(let e of z.entities){if(!live(e))continue;let p=pos(e),x=(p.x-cam.x)*T,y=(p.y-cam.y)*T;if(tileVisible(x,y))list.push({y:y+12,draw:()=>mapEntity(ctx,e,x,y,t)})}
@@ -235,7 +240,7 @@
    if(selected?.type==='wall'){let x=(selected.x-cam.x)*T,y=(selected.y-cam.y)*T;ctx.strokeStyle='#f1cd8c';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,23,23)}
    for(let l of z.labels){let x=(l.x-cam.x)*T,y=(l.y-cam.y)*T;if(x>10&&x<W-10&&y>12&&y<H-4){ctx.font='bold 8px Georgia,serif';let width=ctx.measureText(l.text).width+10;x=clamp(x,width*.5+2,W-width*.5-2);basic(ctx,x-width*.5,y-11,width,14,'#101b2be8');ctx.strokeStyle='#b5955f';ctx.lineWidth=.65;ctx.strokeRect(x-width*.5+.3,y-11+.3,width-.6,13.4);ctx.textAlign='center';ctx.fillStyle='#f1deb3';ctx.fillText(l.text,x,y-1)}}
    // a compact gold marker makes the active character easy to locate while preserving a clear tile.
-   shape(ctx,[[hx-3,hy-25],[hx+3,hy-25],[hx,hy-21]],'#f5d89b');
+   
  };
  // Image atlas: dynamically bound each alpha sprite to its own cell.
  const spriteCells={hero:[0,0,500,500],bandit:[505,0,985,500],wolf:[985,0,1536,500],skeleton:[0,512,428,1024],wraith:[428,512,858,1024],brute:[858,512,1536,1024]};
@@ -326,6 +331,7 @@
  };
  drawPortrait=function(){const p=$('#portrait'),c=p.getContext('2d');if(p.width!==120){p.width=120;p.height=120}c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,60,60);const g=c.createRadialGradient(30,25,2,30,30,40);g.addColorStop(0,'#667e91');g.addColorStop(1,'#172a40');c.fillStyle=g;c.fillRect(0,0,60,60);c.save();c.translate(30,48);c.scale(2.4,2.4);detailedPerson(c,0,0,'hero',[0,1],0);c.restore()};
  drawPaperdoll=function(){const el=$('#paperdoll'),c=el.getContext('2d');if(el.width!==288){el.width=288;el.height=440}c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,144,220);let g=c.createRadialGradient(72,106,8,72,114,105);g.addColorStop(0,'#63829f66');g.addColorStop(1,'#14243400');c.fillStyle=g;c.fillRect(0,0,144,220);shadow(c,72,193,51,8);c.save();c.translate(68,119);c.scale(6.2,6.2);detailedPerson(c,0,0,'hero',[0,1],0);c.restore();c.font='bold 11px Georgia';c.textAlign='center';c.fillStyle='#e2c992';c.fillText('KALADIN',72,213)};
+ window.BridgeArt={floor(c,underground){if(!tilesReady)return false;let iw=tilesArt.naturalWidth/3,ih=tilesArt.naturalHeight/3,row=underground?1:0;for(let y=45;y<312;y+=52)for(let x=0;x<480;x+=52){c.save();c.translate(x+26,y+26);c.rotate(Math.floor(hash(x,y,8)*4)*Math.PI/2);c.drawImage(tilesArt,2,row*ih+2,iw-4,ih-4,-26,-26,52,52);c.restore()}return true},enemy(c,key,x,y,size,options){return cutout(c,key,x,y,size,size,options)}};
  drawPortrait();
  const oldRenderAll=renderAll; renderAll=function(){oldRenderAll();if(gameMode==='play'){viewport(!!battle);if(!battle)document.body.classList.remove('in-battle');else document.body.classList.add('in-battle')}};
  window.addEventListener('resize',()=>{if(gameMode==='play')viewport(!!battle)});

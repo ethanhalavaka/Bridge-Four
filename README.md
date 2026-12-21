@@ -1,42 +1,33 @@
-# Bridge Four — V9 HD-2D
-An original unofficial fan adventure, with a playable top-down pixel-art world and HD-2D-inspired battle presentation.
+# Bridge Four V10 — Precision Tactical Combat
 
-## Update GitHub Pages
-1. Extract the ZIP.
-2. Upload/replace **index.html**, **game.js**, **hd.js**, **audio.js** and **style.css** in the root of your existing repository.
-3. Upload the **assets** directory with its three WebP files intact (the directory must be named `assets`).
-4. Commit changes, then reopen your existing Pages URL. Refresh the page if you still see an earlier version.
+An unofficial, original fan adventure with HD-2D-inspired art. This is a static HTML/JavaScript game; nothing runs on a server except ordinary GitHub Pages hosting.
 
-The V6.1 save keys are unchanged; saves and audio preferences remain on the same browser/device and Pages URL. Do not clear browser site data if you want to keep them.
+## Install / update on GitHub Pages
+1. Download and extract the ZIP.
+2. Upload **all** contents to the same repository folder that contains your existing index.html. Replace files of the same name.
+3. Include upgrade.js (new), the assets folder and **every file in assets/audio**. The game expects the directory structure in this ZIP.
+4. Commit, allow Pages to deploy, then refresh your current game URL. Use Safari or Chrome. A first tap is required to activate audio on mobile.
+5. Existing localStorage save slots use the same keys. Progress is stored on the same site URL/browser/device; it is not synchronized across devices. To view the redesigned Chapter I, choose an empty save slot and select New adventure. An existing completed Syl bond stays completed.
 
 ## Controls
-- Mobile: D-pad moves or navigates menus, A confirms, B backs out, Start opens the menu, Select cycles the selection.
-- Desktop: arrow keys or WASD move, E interacts; arrows navigate menus, Enter confirms and Escape cancels.
-- Tap tiles to walk towards them. Open the map in the location header.
+- Exploration: D-pad or arrows/WASD; A/Enter selects or interacts; B/Escape backs out. Walk past an open regional path to transition. Tap the map to walk toward a tile.
+- Battle: D-pad moves continuously. Tap A (Space/Enter/E) to strike; hold for at least 0.48 seconds and release to charge. The gold circle shows current reach. The enemy is softly auto-targeted when striking.
+- Tap B (Shift/B) to evade. Press within the last 0.30 seconds before a telegraphed hit while in range for a perfect parry. Hold B to guard. Red circles show impact areas. Stamina depletes from strikes and defence and recovers when you disengage.
+- Start or Select opens a paused tactical menu. Choose abilities, healing, combat stances, or Focus/Protect crew commands. Press B or Resume to return. Shard strike is available only with Sylspear or a recovered Shardblade.
+- On phones and touch tablets a unified D-pad and separated A/B buttons remain fixed at the bottom. Larger tablets use larger controls. Keyboard input remains available on desktop.
 
-## V9 — Chapter II: A Crew Worth Protecting
-- After meeting Syl, return to Gaz. Recruit and activate at least two crew members, then train at the Training Hall. Training takes 60 in-game minutes; choose Shield Wall, Spearhead or Loose Formation for actual bonuses. Change formation from Character after training. Crew trust is tracked and grants +2 max HP per rank for active members outside guild duels.
-- Leave the camp west along Supply Road. The Supply Ravine trail is on the southern spur towards the east of that region. The new map contains aid supplies, the stranded scout and a deserter commander.
-- Choose whether to use a salve, spend Stormlight, carry the scout at personal HP cost, or assign one active companion to help (three active required). Each approach genuinely changes resources and scout starting HP; opt to return later without a penalty.
-- The commander telegraphs attacks on the scout. Interpose redirects the next targeted attack to Kaladin; Treat Scout consumes a salve and restores up to 25 scout HP. Keep the scout's HP above zero to win. Escape or failure allows a retry.
-- Return to Gaz for the rescue reward. The Nahel Bond section records distinct actions, not ordinary fight XP. Speak to Syl when the four milestones are complete to swear the Ideal of Protection (or defer it). Protective Lashing costs 6 SL and absorbs 65% of damage from the next two successful hits. The Ideal also provides +4 max Stormlight.
-- Existing saves work with the same localStorage keys. Previous bonds, levels, skills and inventories are preserved. Chapter III and beyond are not yet implemented.
+## Chapter I — The Unbroken
+Speak to Gaz, visit the Training Hall (Spear training), then follow the eastern road to the Watchpost Descent. Practice movement, attacking and blocking. Explore three floors, choose how to help a wounded survivor and what to do with a scavenger, defeat two trial guardians, then face a three-phase guardian while protecting the survivor. A rescue choice changes the survivor's initial HP. The bond is earned only after defeating the guardian; prior completed saves remain complete. Sylspear is still unlocked by the existing bond progression (level 3).
+Chapter II, the crew rescue and oath, remains available once Syl is bonded. The same real-time combat is used for training challenges, ordinary encounters and Chapter II. Defeat means retreat/pass out with a loss of spheres but retained gear.
 
-## V8 — Chapter I: The Missing Crew
-- Begin by speaking to Gaz at the eastern warcamp road. Head east to Bridge Approach and down the Watchpost Descent on the southern spur. Investigate the wounded bridgeman, open the store gate and defeat the juvenile chasmfiend.
-- The boss grants Syl, a war spear, normal experience and loot, and unlocks Surgebinding. The arrival scene is saved and can resume if interrupted. Existing Syl bonds and earned skills are retained.
-- Surgebinding tree and class are unavailable for new choices until Syl joins. Chapter II is now available once Syl joins.
+## World and equipment
+- Additional floors beneath the main dungeons, persistent exploration fog, indistinguishable closed secret walls and automatic discovery/opening on inspection.
+- Fewer natural obstacles. Fixed bridges and deployable crossings (two active companions required) in Bridge Approach and Shattered Crossing. Cross normally, with no click at the landing. Random encounters roll 10–18 eligible grass steps; elite enemies pursue.
+- Front-facing HD equipment art and a separate Party tab, enabled when Syl or crew are recruited. Quests replaces Journal.
+- Reach, recovery, stamina, charge and armour penetration vary by weapon: spear, dagger, sword, rapier, axe, flail, staff, greatsword and bow. Bows fire arrows. Shard strikes penetrate ordinary defence; Shardplate armour must be broken. Additional enemy archetypes use colour variants of the existing combat artwork.
 
-## V7.1
-- B or Escape returns from the character, skills or journal screen to the map and resets scroll. A nested popup closes first.
-- Tier 2 requires 4 spent points in Tier 1 of that tree; Tier 3 requires 10 in earlier tiers; the capstone requires 16. Individual branch prerequisites still apply. The free starting Power Strike rank does not count. Existing unlocked ranks remain active.
+## Audio
+Eight original, locally rendered orchestral-style instrumental MP3 loops, fifteen action WAVs and 33 short synthetic spoken dialogue MP3s. Music changes by region and encounter. Recorded dialogue matches the visible lines and highlights the active speaker; remaining dialogue uses device speech synthesis when supported. No human actor recordings or character mouth/lip animations. All audio is adjustable under Settings; master mute stops all three channels. Apple browsers may need a tap after load or returning from background.
 
-## V7
-- High-resolution top-down tile textures, directional character art, dynamic warm lights, water and a night-time tint.
-- Four original battle environments and detailed combat sprite artwork, layered movement and attack/guard/heal effects. Some alternative equipped weapons and the arcanist opponent retain procedural articulated sprites.
-- Refreshed navy-and-brass UI, compact mobile status display, front-facing character screen.
-- Skill XP remains separate from level XP. Each successive point is more expensive.
-- Corrected the audio settings connection and immediate master mute for music and effects.
-- All art and audio are included; no third-party asset services are required. GitHub Pages still needs a network connection for the initial load.
-
-This is a fan-made adventure and is not an official licensed game.
+## Verification and limitations
+Game simulation tests exercised new-game progression, trial gating, dungeon pathfinding, bridge passability, Party navigation, live attack and stamina, tactical pause, retreat and save migration. Rendered canvas inspection was performed; a real iOS Safari device/full live browser was not available in the development environment. Weapon animation and audio balancing are an initial playable pass, and difficulty may need tuning with actual play.
