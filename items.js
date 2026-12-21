@@ -42,7 +42,7 @@
  };
  atlas.onload=()=>{ready=!!atlas.naturalWidth;drawItemIcons()};
  atlas.onerror=()=>{ready=false;drawItemIcons()};
- atlas.src='assets/item-atlas.webp?v=104';
+ atlas.src='assets/item-atlas.webp?v=105';
  // Synchronous image completion is possible from the browser cache.
  if(atlas.complete&&atlas.naturalWidth){ready=true;drawItemIcons()}
  window.BridgeItemArt={get ready(){return ready},has:id=>!!cells[id],columns:6,rows:5};

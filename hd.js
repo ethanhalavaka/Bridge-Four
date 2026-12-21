@@ -196,6 +196,7 @@
    c.save();for(let i=0;i<9;i++){let a=t/1250+i*.8,xx=x+Math.cos(a)*14*scale,py=yy+Math.sin(a)*10*scale;c.globalAlpha=.3+.55*Math.sin(a*2)**2;basic(c,xx,py,1*scale,1*scale,'#aef5ff')}c.restore();
  }
  function mapEntity(c,e,x,y,t){
+   if(e.type==='dummy'){window.BridgeDummyArt?.(c,x+12,y+22,.62,false);return}
    if(e.type==='secret'){if(!flag(e).open)return;basic(c,x,y,24,24,'#5c6868');basic(c,x+1,y+1,22,22,'#667577');return}
    if(e.type==='bridgepost'){basic(c,x+2,y+7,20,12,'#96724c');for(let i=0;i<4;i++)basic(c,x+3,y+7+i*3,18,2,'#bc9a63');return}
    if(e.type==='enemy'&&(e.enemy==='wolf'||e.enemy==='brute')){

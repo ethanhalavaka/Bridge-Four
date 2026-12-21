@@ -1,5 +1,5 @@
 'use strict';
-/* V10: precision tactical combat, an expanded first expedition and exploration. */
+/* V10.5: tag teams, staged bosses, Radiant surge and individual combat rhythms. */
 (() => {
 const $id=id=>document.getElementById(id), active=()=>battle?.realtime&&!battle.done, paused=()=>!$('#modal').hidden||document.hidden;
 const weaponData={
@@ -20,7 +20,68 @@ Object.assign(ITEMS,{
  greatsword:{name:'Two-handed greatsword',type:'weapon',shape:'greatsword',grade:'rare',price:90,atk:14,str:2,description:'Wide, heavy strikes with extended recovery.'},
  shardblade:{name:'Recovered Shardblade',type:'weapon',shape:'greatsword',grade:'legendary',price:300,atk:18,str:2,shard:true,description:'Unlocks Shard strike; bypasses ordinary armour.'}
 });ITEMS.sylspear.shard=true;ITEMS.ember.shape='greatsword';
-const wp=()=>weaponData[ITEMS[s.equip.weapon]?.shape]||weaponData.sword;
+const CREW_LOADOUT={
+ teft:{weapon:'warspear',tint:'hue-rotate(36deg)',assist:'Spear cover',kind:'strike'},
+ rock:{weapon:'staff',tint:'hue-rotate(115deg) saturate(.75)',assist:'Shielding stand',kind:'shield'},
+ lopen:{weapon:'dagger',tint:'hue-rotate(195deg)',assist:'Quick flank',kind:'strike'},
+ moash:{weapon:'axe',tint:'hue-rotate(150deg)',assist:'Armour breaker',kind:'break'},
+ skar:{weapon:'bow',tint:'hue-rotate(64deg)',assist:'Covering shot',kind:'ranged'},
+ drehy:{weapon:'spear',tint:'hue-rotate(260deg)',assist:'Guarded withdrawal',kind:'shield'},
+ dabbid:{weapon:'staff',tint:'hue-rotate(290deg) saturate(.65)',assist:'Field support',kind:'heal'},
+ kaladin:{assist:'Spear cover',kind:'strike'}
+};
+const fighterId=(b=battle)=>b?.lead||'kaladin';
+const fighterName=(id=fighterId())=>id==='kaladin'?'Kaladin':PARTY[id]?.name||'Bridgeman';
+const combatWeaponId=(b=battle)=>fighterId(b)==='kaladin'?s.equip.weapon:CREW_LOADOUT[fighterId(b)]?.weapon||'spear';
+function wp(special=null){const w=weaponData[ITEMS[combatWeaponId()]?.shape]||weaponData.sword;
+ if(special?.id==='gust'||special?.id==='flare')return {...w,label:special.id==='gust'?'Wind gust':'Shard flare',range:special.id==='gust'?255:280,wind:.30,rec:.62,cost:21,move:0,projectile:true,arc:.3,hit:1};
+ return w
+}
+function fighterStats(b=battle,id=fighterId(b)){
+ if(id==='kaladin')return stats();
+ const p=PARTY[id],l=s.level,trust=s.chapter2.trust[id]||0,w=ITEMS[CREW_LOADOUT[id]?.weapon]||ITEMS.spear;
+ const a={hp:58+8*(l-1)+(p.hp||0)+trust*3,mp:0,atk:8+2*(l-1)+(w.atk||0)+(p.atk||0),def:2+Math.floor(l/3)+(p.def||0),str:10+l+(p.str||0),dex:10+l+(p.dex||0)+(w.dex||0)};
+ a.speed=(a.str+a.dex)/2;return a
+}
+const fighterHP=(b=battle,id=fighterId(b))=>id==='kaladin'?s.hp:(b?.fighters?.[id]?.hp||0);
+function setFighterHP(b,value,id=fighterId(b)){value=clamp(Math.round(value),0,fighterStats(b,id).hp);if(id==='kaladin')s.hp=value;else if(b.fighters[id])b.fighters[id].hp=value}
+const radiant=b=>fighterId(b)==='kaladin'&&b?.radiantUntil>b.t;
+function tagReserves(b){return Object.keys(b.fighters||{}).filter(id=>id!==fighterId(b)&&fighterHP(b,id)>0)}
+function refreshSupport(b){
+ if(!b.fighters)return;let prior=b.members||[];
+ b.members=Object.keys(b.fighters).filter(id=>id!=='kaladin'&&id!==fighterId(b)&&fighterHP(b,id)>0).map((id,i)=>prior.find(m=>m.id===id)||{id,x:Math.max(42,b.h.x-42-i*12),y:clamp(b.h.y+35+i*14,90,260),at:b.t+2.2});
+}
+function initTag(b){
+ let ids=b.guild||b.practice?[]:effectiveParty();
+ if(b.dummy==='tag'||b.dummy==='boss'){if(!ids.length)ids=['teft','rock'];b.trainingCrew=true}
+ if(b.dummy==='target')ids=[];
+ b.lead='kaladin';b.fighters={kaladin:{stamina:100}};
+ for(const id of ids)if(PARTY[id])b.fighters[id]={hp:fighterStats(b,id).hp,stamina:100};
+ b.tagNext=0;b.tags=0;b.remnants=[];b.guardAssistUntil=0;refreshSupport(b);
+}
+function tagAssist(b,outgoing){
+ const profile=CREW_LOADOUT[outgoing]||CREW_LOADOUT.kaladin,tint=profile.tint||'none',position={...b.h};
+ b.remnants.push({id:outgoing,kind:profile.kind,label:profile.assist,p:position,start:b.t,until:b.t+.9,tint});
+ if(profile.kind==='shield'){b.guardAssistUntil=b.t+2;report(b,profile.assist+' · reduced incoming damage',2)}
+ else if(profile.kind==='heal'){setFighterHP(b,fighterHP(b)+12);report(b,profile.assist+' · +12 HP',2)}
+ else if(profile.kind==='break'){b.armor=Math.max(0,b.armor-2);damageEnemy(b,5);report(b,profile.assist+' · armour cracked',2)}
+ else if(nearD(b.h,b.e)<(profile.kind==='ranged'?255:100)){let d=damageEnemy(b,Math.max(3,Math.round(fighterStats(b,outgoing).atk*.32)));floatText('-'+d+' ASSIST','enemy','#a7eade');report(b,profile.assist+' · '+d+' damage',2)}
+ else{b.guardAssistUntil=b.t+1;report(b,profile.assist+' · cover while swapping',2)}
+ fx('guard');
+}
+function swapFighter(b,id,forced=false){
+ if(!b.fighters?.[id]||id===fighterId(b)||fighterHP(b,id)<=0)return false;
+ if(!forced&&(b.t<b.tagNext||b.attack&&b.t<b.attack.impact||b.dash)){report(b,'Wait for tag cooldown or attack recovery');return false}
+ const outgoing=fighterId(b);b.fighters[outgoing].stamina=b.stamina;
+ b.lead=id;b.stamina=b.fighters[id].stamina;b.attack=null;b.queuedAttack=null;b.approach=null;b.walkTarget=null;b.dash=null;b.charging=false;b.parryUntil=0;b.guardUntil=0;b.next=b.t+.20;b.tagNext=b.t+5;b.tags++;clean();refreshSupport(b);
+ if(!forced)tagAssist(b,outgoing);else{b.invul=b.t+.6;report(b,fighterName(outgoing)+' exhausted · '+fighterName(id)+' takes over',2)}
+ hud(b);return true
+}
+function tagMenu(){
+ let b=battle;if(!active()||!b.fighters||Object.keys(b.fighters).length<2)return;
+ openModal('<div class="eyebrow">TAG TEAM · 5 SECOND COOLDOWN</div><h2>Choose your fighter</h2><p>Each fighter keeps their own health and stamina during this encounter. The outgoing fighter leaves a brief assist. Exhausted members cannot return. Reserves recover stamina.</p><div class="tag-list">'+Object.keys(b.fighters).map(id=>{let st=fighterStats(b,id),hp=fighterHP(b,id),lead=id===fighterId(b),wid=id==='kaladin'?s.equip.weapon:CREW_LOADOUT[id].weapon;return '<button class="tag-choice '+(lead?'selected':'')+'" data-tag="'+id+'" '+(lead||hp<=0||b.t<b.tagNext?'disabled':'')+'><strong>'+fighterName(id)+(lead?' · Active':hp<=0?' · Exhausted':'')+'</strong><small>'+ITEMS[wid]?.name+' · '+hp+'/'+st.hp+' HP · '+Math.floor(lead?b.stamina:b.fighters[id].stamina)+' stamina</small><small>Assist: '+CREW_LOADOUT[id].assist+'</small></button>'}).join('')+'</div><p class="audio-note">'+(b.t<b.tagNext?'Tag recovers in '+Math.ceil(b.tagNext-b.t)+' s of combat.':'Choose a ready fighter to swap immediately.')+'</p><button id="tagClose" class="quiet wide">Resume</button>');
+ $$('[data-tag]').forEach(el=>el.onclick=()=>{let id=el.dataset.tag;closeModal();swapFighter(b,id)});$('#tagClose').onclick=closeModal
+}
 for(const i of Object.values(ITEMS))if(i.type==='weapon'){let w=weaponData[i.shape]||weaponData.sword;i.description+=' Reach '+w.range+' · '+(w.wind+w.rec<.48?'Quick':w.wind+w.rec>.8?'Heavy':'Balanced')+'.'}
 const baseIcons=drawItemIcons;drawItemIcons=function(){baseIcons();for(const el of $$('[data-item-icon]')){let i=ITEMS[el.dataset.itemIcon],sh=i?.shape;if(!['rapier','axe','bow','greatsword'].includes(sh))continue;let c=el.getContext('2d');c.clearRect(0,0,32,32);c.lineCap='round';c.strokeStyle='#ad8050';c.lineWidth=3;c.beginPath();c.moveTo(5,27);c.lineTo(24,6);c.stroke();c.strokeStyle=i.shard?'#9fe8ff':'#d3dcdf';if(sh==='bow'){c.lineWidth=3;c.beginPath();c.moveTo(4,6);c.quadraticCurveTo(30,5,27,29);c.stroke();c.lineWidth=1;c.strokeStyle='#f0e6d1';c.beginPath();c.moveTo(4,6);c.lineTo(27,29);c.stroke()}else if(sh==='axe'){c.fillStyle='#d3dcdf';c.beginPath();c.moveTo(18,4);c.lineTo(29,8);c.lineTo(28,19);c.lineTo(18,14);c.fill()}else{c.lineWidth=sh==='rapier'?2:6;c.beginPath();c.moveTo(13,20);c.lineTo(27,3);c.stroke();c.lineWidth=3;c.strokeStyle='#cba263';c.beginPath();c.moveTo(8,15);c.lineTo(17,24);c.stroke()}}};
 const portraitArt=new Image();portraitArt.src='assets/front-hero.webp';const oldDoll=drawPaperdoll;drawPaperdoll=function(){if(!portraitArt.complete||!portraitArt.naturalWidth){oldDoll();return}let el=$('#paperdoll'),c=el.getContext('2d');el.width=288;el.height=440;let g=c.createRadialGradient(144,220,12,144,220,200);g.addColorStop(0,'#6b8fa34d');g.addColorStop(1,'#12213300');c.fillStyle=g;c.fillRect(0,0,288,440);let scale=Math.min(270/portraitArt.naturalWidth,408/portraitArt.naturalHeight),w=portraitArt.naturalWidth*scale,h=portraitArt.naturalHeight*scale;c.drawImage(portraitArt,(288-w)/2,20+(408-h)/2,w,h)};portraitArt.onload=()=>{if(currentTab==='inventory')drawPaperdoll()};
@@ -43,23 +104,23 @@ function clean(){input={x:0,y:0,a:null,b:null,aMove:null};keys.clear();padDirs.c
 window.addEventListener('blur',clean);document.addEventListener('visibilitychange',clean);
 const stances={balanced:{name:'Balanced',atk:1,def:1,speed:1},assault:{name:'Assault',atk:1.19,def:1.2,speed:1},sentinel:{name:'Sentinel',atk:.86,def:.72,speed:.83},skirmisher:{name:'Skirmisher',atk:.90,def:1,speed:1.22},precision:{name:'Precision',atk:1.05,def:1,speed:1,pen:3}};
 function initArena(b){
- b.realtime=true;b.t=0;b.h={x:105,y:177};b.e={x:290,y:165};b.approach=null;b.queuedAttack=null;b.statusText='Ready — tap Attack or move into range';b.statusUntil=0;b.face={x:1,y:0};b.stamina=100;b.momentum=0;b.stance='balanced';b.order='focus';b.armor=b.enemy.kind==='brute'?4:b.enemy.plate?8:0;b.attack=null;b.enemyAct=null;b.eNext=1.2;b.next=0;b.phase=1;b.hurt=0;b.eHurt=0;b.invul=0;b.dash=null;b.parryUntil=0;b.guard=false;b.bolts=[];b.floats=[];b.crewNext=2.1;b.elapsed=0;b.scout={x:92,y:247};b.members=b.guild?[]:effectiveParty().map((id,i)=>({id,x:65,y:120+i*35,at:1.8+i*.4}));b.obstacles=b.guild?[]:[{x:240,y:103,r:17},{x:295,y:246,r:19}];b.practice=!!b.entity?.practice;if(b.entity?.storyBoss&&!s.syl){b.guardianEscort=true;b.escort=true;b.escortHP=s.chapter1.aid==='aid'?60:s.chapter1.aid==='carry'?50:44;b.escortMax=60;}if(b.practice)b.members=[];
- b.duel=!b.escort&&b.members.length===0;
+ b.realtime=true;b.t=0;b.h={x:105,y:177};b.e={x:290,y:165};b.approach=null;b.queuedAttack=null;b.statusText='Ready — tap Attack or move into range';b.statusUntil=0;b.face={x:1,y:0};b.stamina=100;b.momentum=0;b.stance='balanced';b.order='focus';b.armor=b.enemy.kind==='brute'?4:b.enemy.plate?8:0;b.attack=null;b.enemyAct=null;b.eNext=1.2;b.next=0;b.phase=1;b.hurt=0;b.eHurt=0;b.invul=0;b.dash=null;b.parryUntil=0;b.guard=false;b.bolts=[];b.floats=[];b.crewNext=2.1;b.elapsed=0;b.scout={x:92,y:247};b.members=b.guild?[]:effectiveParty().map((id,i)=>({id,x:65,y:120+i*35,at:1.8+i*.4}));b.obstacles=b.guild?[]:[{x:240,y:103,r:17},{x:295,y:246,r:19}];b.practice=!!b.entity?.practice;b.dummy=b.entity?.dummy||null;b.boss=!!(b.entity?.boss||b.entity?.storyBoss||b.entity?.escortBoss||b.enemy.kind==='brute'||b.dummy==='boss');b.totalDamage=0;b.hits=0;b.phase=1;if(b.entity?.storyBoss&&!s.syl){b.guardianEscort=true;b.escort=true;b.escortHP=s.chapter1.aid==='aid'?60:s.chapter1.aid==='carry'?50:44;b.escortMax=60;}if(b.practice)b.members=[];initTag(b);if(b.boss)b.armor=Math.max(3,b.armor);
+ b.duel=!b.escort&&Object.keys(b.fighters).length===1;
  if(b.duel){b.h={x:72,y:DUEL_Y};b.e={x:b.enemy.kind==='brute'?398:408,y:DUEL_Y};b.obstacles=[];b.face={x:1,y:0};b.jump=null;b.crouching=false;b.crouchAt=-99;b.risingUntil=-99;b.airUsed=false;b.hVelocity=0;b.eVelocity=0;}
  b.tutorialLevel=(s.combatLessons||0);b.tutorialShown=false;clean();last=0;
 }
-function getLesson(b){if(b.duel&&(b.practice||!s.duelTutorialSeen))return [b.practice?'Spear training · One-on-one':'One-on-one duel','LEFT / RIGHT move · UP jumps · DOWN crouches. A strikes; hold A then release for a charged strike. Hold B to block; tap just before impact to parry. Try Forward + A to advance, Down + A to sweep, Jump + A to strike in the air, or Down + A in the air to dive. From crouch, Up + A performs a rising strike. Jump low attacks; crouch-block with B. The gold line shows weapon reach. Start or Select opens tactics.'];if(b.duel)return null;if(b.practice)return ['Training drill','Tap Attack to close the gap and strike, or move manually using the D-pad or tapping the arena. The gold circle shows your weapon reach. Tap B to dodge or press B just before a red attack lands to parry. Hold B to guard. Start or Select pauses for tactics.'];if(b.tutorialLevel===0)return ['First field encounter','Move freely. The gold ring shows attack range. Hold A to charge; release to strike. Watch your stamina and time your recovery.'];if(b.tutorialLevel===1)return ['Defence & timing','When the enemy winds up, move outside its red area. Tap B to evade; press B in the last quarter-second before impact for a perfect parry. Hold B to guard and lose less HP.'];if(b.enemy.storyBoss)return ['Guardian trial','Break carapace using charged attacks or well-timed parries. The guardian changes attack patterns at two-thirds and one-third health. Keep moving; it may target the survivor.'];return null}
+function getLesson(b){if(b.dummy)return ['Practice yard',b.dummy==='target'?'Strike the stationary dummy and try every weapon range. No health, Stormlight, supplies or progress are lost or gained.':b.dummy==='tag'?'Use Tag team to take control of another fighter. Each has separate health and stamina. The outgoing fighter leaves an assist. Practice partners disappear after the drill.':'The dummy simulates three boss phases: armoured defence, fast pursuit, and a dangerous ultimate followed by a recovery window. Swap fighters, dodge or block, and use Crew shield when it lights up. No resources or progress are lost.'];if(b.duel&&(b.practice||!s.duelTutorialSeen))return [b.practice?'Spear training · One-on-one':'One-on-one duel','LEFT / RIGHT move · UP jumps · DOWN crouches. A strikes; hold A then release for a charged strike. Hold B to block; tap just before impact to parry. Try Forward + A to advance, Down + A to sweep, Jump + A to strike in the air, or Down + A in the air to dive. From crouch, Up + A performs a rising strike. Jump low attacks; crouch-block with B. The gold line shows weapon reach. Start or Select opens tactics.'];if(b.duel)return null;if(b.practice)return ['Training drill','Tap Attack to close the gap and strike, or move manually using the D-pad or tapping the arena. The gold circle shows your weapon reach. Tap B to dodge or press B just before a red attack lands to parry. Hold B to guard. Start or Select pauses for tactics.'];if(b.tutorialLevel===0)return ['First field encounter','Move freely. The gold ring shows attack range. Hold A to charge; release to strike. Watch your stamina and time your recovery.'];if(b.tutorialLevel===1)return ['Defence & timing','When the enemy winds up, move outside its red area. Tap B to evade; press B in the last quarter-second before impact for a perfect parry. Hold B to guard and lose less HP.'];if(b.enemy.storyBoss)return ['Guardian trial','Break carapace using charged attacks or well-timed parries. The guardian changes attack patterns at two-thirds and one-third health. Keep moving; it may target the survivor.'];return null}
 function maybeTutorial(b){if(b.tutorialShown)return;b.tutorialShown=true;let l=getLesson(b);if(!l)return;openModal('<div class="eyebrow">COMBAT TRAINING</div><h2>'+l[0]+'</h2><p>'+l[1]+'</p><p><b>A</b> attack / charge · <b>B</b> dodge / guard · <b>SELECT</b> tactics</p><button id="lessonGo" class="primary wide">Ready</button>');$('#lessonGo').onclick=()=>{if(b.duel){s.duelTutorialSeen=true;safeSave()}closeModal()}}
 const baseBattleControls=renderBattleControls;
 renderBattleControls=function(){
  let b=battle;if(!b)return;if(!b.realtime)initArena(b);
  if(b.done){baseBattleControls();return}
- $('#turnStatus').textContent=b.duel?'ONE-ON-ONE DUEL':'PRECISION COMBAT';$('#turnQueue').innerHTML='<small id="arenaWeapon"></small>';$('#continueBattle').hidden=true;$('#battleRewards').hidden=true;$('#battleActions').hidden=false;
+ $('#turnStatus').textContent=(b.duel?'DUEL':'ARENA')+' · '+(b.boss?'BOSS':enemyProfile(b).name.toUpperCase());$('#turnQueue').innerHTML='<small id="arenaWeapon"></small>';$('#continueBattle').hidden=true;$('#battleRewards').hidden=true;$('#battleActions').hidden=false;
  if(!b.uiMounted||!$('#arenaHud')){$('#battleActions').innerHTML='<div class="arena-hud" id="arenaHud"><div class="arena-meters"><div><label>STAMINA <span id="staText"></span></label><progress id="staMeter" max="100"></progress></div><div><label>MOMENTUM <span id="momText"></span></label><progress id="momMeter" max="100"></progress></div></div><div id="arenaMessage" class="arena-message"></div><div class="arena-buttons"><button id="arenaAttack" class="primary">⚔ Attack</button><button id="arenaCharge">Charge</button><button id="arenaGuard">Dodge / parry</button><button id="arenaBlock">Guard</button><button id="arenaMenu">Tactics ⏸</button><button id="arenaHeal">Salve</button></div><p class="arena-hint">'+(b.duel?'← → Move · ↑ Jump · ↓ Crouch · A Attack · B Block':'Tap the arena to move. Attack will approach if out of range; D-pad overrides movement.')+'</p></div>';b.uiMounted=true;}
- $('#arenaAttack').onclick=()=>requestAttack(false);$('#arenaCharge').onclick=()=>requestAttack(true);$('#arenaGuard').textContent=b.duel?'Backstep':'Dodge / parry';$('#arenaGuard').onclick=()=>{b.approach=null;b.walkTarget=null;if(b.duel){if(!b.dash&&cost(b,17)){b.dash={dir:{x:-1,y:0},end:b.t+.25};b.invul=b.t+.29;fx('dodge')}}else defend(false)};$('#arenaBlock').onclick=()=>{if(b.duel)raiseDuelGuard(b,1.2);else{b.approach=null;b.walkTarget=null;b.guard=true;b.guardUntil=b.t+1.2;report(b,'Guard raised',1.1);fx('guard')}};$('#arenaMenu').onclick=()=>crewAvailable(b)?beginCombo('crew'):tactics();$('#arenaHeal').onclick=()=>{if(s.bag.potion){ability('heal');report(b,'Used healing salve',1)}else report(b,'No healing salves',1)};renderEscortStatus();hud(b);updatePad();
+ $('#arenaAttack').onclick=()=>requestAttack(false);$('#arenaCharge').onclick=()=>requestAttack(true);$('#arenaGuard').textContent=b.duel?'Backstep':'Dodge / parry';$('#arenaGuard').onclick=()=>{b.approach=null;b.walkTarget=null;if(b.duel){if(!b.dash&&cost(b,17)){b.dash={dir:{x:-1,y:0},end:b.t+.25};b.invul=b.t+.29;fx('dodge')}}else defend(false)};$('#arenaBlock').onclick=()=>{if(b.duel)raiseDuelGuard(b,1.2);else{b.approach=null;b.walkTarget=null;b.guard=true;b.guardUntil=b.t+1.2;report(b,'Guard raised',1.1);fx('guard')}};$('#arenaMenu').onclick=()=>crewAvailable(b)?beginCombo('crew'):tactics();$('#arenaHeal').onclick=()=>{if(Object.keys(b.fighters||{}).length>1)tagMenu();else if(s.bag.potion||b.dummy){ability('heal');report(b,'Used healing salve',1)}else report(b,'No healing salves',1)};renderEscortStatus();hud(b);updatePad();
  if(!b.tutorialShown)requestAnimationFrame(()=>{if(battle===b&&!b.done)maybeTutorial(b)});
 };
-function hud(b){if(!b||b.done)return;let w=wp();$('#arenaWeapon').textContent=w.label+' · '+w.range+' reach';$('#staMeter').value=b.stamina;$('#momMeter').value=b.momentum;$('#staText').textContent=Math.floor(b.stamina);$('#momText').textContent=Math.floor(b.momentum)+'%';let en=b.enemyAct;$('#arenaMessage').textContent=crewAvailable(b)?'BOSS ULTIMATE — CREW SHIELD READY':en?.type==='wind'?en.label+(b.duel?(en.height==='low'?' — JUMP / CROUCH BLOCK':en.height==='high'?' — DUCK / BLOCK':' — BLOCK / RETREAT'):' — DODGE / PARRY'):b.statusUntil>b.t?b.statusText:b.approach?'Approaching — your strike is queued':b.attack?'Weapon recovering':b.stamina<15?'Low stamina — create distance':b.practice?'Practice: land strikes and avoid the training spear.':b.armor?'Armour '+b.armor+' · charged strikes break it':(b.stance==='balanced'?('Stay inside your weapon’s '+reachHint(b)+'.'):stances[b.stance].name+' stance');$('#arenaMessage').classList.toggle('danger',en?.type==='wind');$('#arenaMenu').textContent=crewAvailable(b)?'Crew shield!':'Tactics ⏸';$('#arenaMenu').classList.toggle('special-ready',crewAvailable(b));renderHud();renderEscortStatus()}
+function hud(b){if(!b||b.done)return;let w=wp();$('#arenaWeapon').textContent=fighterName()+' · '+w.label+' · '+w.range+' reach';if(Object.keys(b.fighters||{}).length>1){$('#arenaHeal').textContent=b.t<b.tagNext?'Tag · '+Math.ceil(b.tagNext-b.t)+'s':'Tag team';$('#arenaHeal').classList.toggle('special-ready',b.t>=b.tagNext&&tagReserves(b).length>0)}$('#staMeter').value=b.stamina;$('#momMeter').value=b.momentum;$('#staText').textContent=Math.floor(b.stamina);$('#momText').textContent=Math.floor(b.momentum)+'%';let en=b.enemyAct;$('#arenaMessage').textContent=crewAvailable(b)?'BOSS ULTIMATE — CREW SHIELD READY':en?.type==='wind'?en.label+(b.duel?(en.height==='low'?' — JUMP / CROUCH BLOCK':en.height==='high'?' — DUCK / BLOCK':' — BLOCK / RETREAT'):' — DODGE / PARRY'):b.statusUntil>b.t?b.statusText:b.approach?'Approaching — your strike is queued':b.attack?'Weapon recovering':b.stamina<15?'Low stamina — create distance':b.dummy==='target'?'Strike the practice dummy from different ranges.':b.practice?'Practice: land strikes and avoid the training spear.':b.boss?bossHint(b):b.armor?'Armour '+b.armor+' · charged strikes break it':(b.stance==='balanced'?(enemyProfile(b).name+' · '+enemyProfile(b).hint):stances[b.stance].name+' stance');$('#arenaMessage').classList.toggle('danger',en?.type==='wind');$('#arenaMenu').textContent=crewAvailable(b)?'Crew shield!':'Tactics ⏸';$('#arenaMenu').classList.toggle('special-ready',crewAvailable(b));renderHud();if(fighterId(b)!=='kaladin')$('#battleVitals').insertAdjacentHTML('afterbegin','<div class="eyebrow" style="color:#9fe4de">ACTIVE · '+fighterName()+'</div>'+bar('HP',fighterHP(b),fighterStats(b).hp));renderEscortStatus()}
 function report(b,text,seconds=1.3){b.statusText=text;b.statusUntil=b.t+seconds;let el=$('#arenaMessage');if(el)el.textContent=text}
 function airHeight(b){if(!b.duel||!b.jump)return 0;let z=clamp((b.t-b.jump.start)/(b.jump.end-b.jump.start),0,1);return Math.sin(Math.PI*z)*b.jump.height}
 function posture(b,previousY=input.y){if(!b.duel)return;if(b.jump&&b.t>=b.jump.end){b.jump=null;b.airUsed=false}if(input.y<0&&previousY>=0&&!b.jump&&!b.dash){
@@ -72,7 +133,7 @@ function requestAttack(charged=false,special=null,move=null){
  let b=battle;if(!active()||paused())return;move=special?'normal':move||currentMove(b);
  if(b.duel&&['air','dive','rising'].includes(move)&&(!b.jump||b.airUsed)){report(b,'One aerial strike per jump');return}
  if(b.attack||b.t<b.next||b.dash){b.queuedAttack={charged,special,move,until:b.t+.75};report(b,'Strike queued',.55);return}
- let w=wp(),reach=w.range+(special?.id==='shard'?22:0);
+ let w=wp(special),reach=w.range+(special?.id==='shard'?22:0);
  // Only a neutral attack (or Syl's special) automatically closes distance; directional strikes are intentional.
  if(move==='normal'&&!b.jump&&!b.crouching&&nearD(b.h,b.e)>reach+w.move*.6){b.approach={charged,special,move,until:b.t+5};b.walkTarget=null;report(b,'Closing distance — '+w.label+' reach',1);return}
  b.approach=null;b.walkTarget=null;attack(charged,special,move)
@@ -82,12 +143,12 @@ function attack(charged=false,special=null,move='normal'){
  let b=battle;if(!active()||paused()||b.t<b.next||b.attack||b.dash)return;
  let type=b.duel?duelMoves[move]||duelMoves.normal:duelMoves.normal;if(wp().projectile&&b.duel)type={...type,name:({advance:'Advancing shot',low:'Crouched shot',air:'Aerial shot',dive:'Diving shot',rising:'Rising shot'})[move]||'Shot'};
  if(b.duel&&['air','dive','rising'].includes(move)&&(!b.jump||b.airUsed))return;
- let w={...wp()};w.range*=type.reach||1;w.move+=type.step||0;w.wind*=type.wind||1;w.cost=Math.max(5,w.cost+(type.cost||0));
+ let w={...wp(special)};w.range*=type.reach||1;w.move+=type.step||0;w.wind*=type.wind||1;w.cost=Math.max(5,w.cost+(type.cost||0));
  let c=w.cost*(charged?1.65:1);if(!cost(b,c))return;
  if(b.duel&&['air','dive','rising'].includes(move))b.airUsed=true;
- let aim=unit(b.h,b.e);b.face=aim;let factor=(charged?1.55:1)*type.factor,buff=special?.factor||1;let wind=w.wind*(charged?1.28:1);if(special?.id==='shard')wind=.33;
- b.attack={start:b.t,impact:b.t+wind,end:b.t+wind+w.rec*(charged?1.15:1),w,aim,charged,factor:factor*buff,special,move,hit:false};b.next=b.attack.end;b.guard=false;
- report(b,special?.syl?'Syl · Lashing strike!':(charged?'Charged ':'')+type.name+'!',.8);fx(charged?'power':special?'magic':'attack');
+ let aim=unit(b.h,b.e);b.face=aim;let factor=(charged?1.55:1)*type.factor*(radiant(b)?1.32:1),buff=special?.factor||1;let wind=w.wind*(charged?1.28:1);if(special?.id==='shard')wind=.33;
+ b.attack={start:b.t,impact:b.t+wind,end:b.t+wind+w.rec*(charged?1.15:1),w,aim,charged,factor:factor*buff,special,move,source:fighterId(b),statSnapshot:fighterStats(b),hit:false};b.next=b.attack.end;b.guard=false;
+ report(b,special?.id==='gust'?'Wind gust!':special?.id==='flare'?'Shard flare!':special?.syl?'Syl · Lashing strike!':(charged?'Charged ':'')+type.name+'!',.8);fx(charged?'power':special?'magic':'attack');
 }
 function guardFits(b,a){return !b.duel||a.height!=='low'&&a.height!=='overhead'||a.height==='low'&&b.crouching||a.height==='overhead'&&!b.crouching}
 function raiseDuelGuard(b,duration=.2){
@@ -104,13 +165,26 @@ function defend(hold=false){let b=battle;if(!active()||paused()||b.attack&&b.t<b
  else{let dir=b.duel?{x:input.x?Math.sign(input.x):-1,y:0}:input.x||input.y?{x:input.x,y:input.y}:unit(b.e,b.h);b.dash={dir,end:b.t+.25};b.invul=b.t+.29;fx('dodge')}
  b.guard=false;
 }
-function moveArena(dx,dy,dt,b){if(b.duel)dy=0;if(!dx&&!dy)return;let len=Math.hypot(dx,dy)||1;let speed=(73+stats().dex*1.8)*stances[b.stance].speed*(b.guard?.45:1)*(b.attack?.45:1)*(b.duel&&b.crouching?.40:1);let p=fighterBounds({x:b.h.x+dx/len*speed*dt,y:b.h.y+dy/len*speed*dt},b);if(!b.obstacles.some(o=>nearD(p,o)<o.r+8))b.h=p;b.face=b.duel?{x:1,y:0}:{x:dx/len,y:dy/len}}
+function moveArena(dx,dy,dt,b){if(b.duel)dy=0;if(!dx&&!dy)return;let len=Math.hypot(dx,dy)||1;let speed=(73+fighterStats(b).dex*1.8)*(radiant(b)?1.18:1)*stances[b.stance].speed*(b.guard?.45:1)*(b.attack?.45:1)*(b.duel&&b.crouching?.40:1);let p=fighterBounds({x:b.h.x+dx/len*speed*dt,y:b.h.y+dy/len*speed*dt},b);if(!b.obstacles.some(o=>nearD(p,o)<o.r+8))b.h=p;b.face=b.duel?{x:1,y:0}:{x:dx/len,y:dy/len}}
+const bossPhases=[
+ {name:'GUARDED',hint:'Break armour with charges or precise parries.',speed:.78,wind:1.06,recovery:.86,gap:1.25},
+ {name:'PURSUIT',hint:'Fast follow-up strikes — dodge, retreat, then counter.',speed:1.35,wind:.64,recovery:.42,gap:.67},
+ {name:'ULTIMATE',hint:'Brace, escape the red zone, punish the long recovery.',speed:1.04,wind:1.40,recovery:1.85,gap:1.18}
+];
+function bossHint(b){return 'Phase '+b.phase+' · '+bossPhases[b.phase-1].hint}
+function phaseFloor(b){return b.boss&&b.phase<3?Math.ceil(b.enemy.hp*(b.phase===1?2/3:1/3)):0}
+function damageEnemy(b,n){const before=b.hp;b.hp=Math.max(Math.min(before,phaseFloor(b)),b.hp-Math.max(0,Math.round(n)));let d=before-b.hp;b.totalDamage=(b.totalDamage||0)+d;if(d)b.hits=(b.hits||0)+1;return d}
+function advanceBossPhase(b){
+ if(!b.boss||b.phase>=3||b.hp>phaseFloor(b))return;
+ b.phase++;b.enemyCount=0;b.enemyAct=null;b.eGuardUntil=0;b.armor=Math.max(0,b.armor-3);b.eNext=b.t+.85;
+ floatText('PHASE '+b.phase+' · '+bossPhases[b.phase-1].name,'enemy','#ffe1a2');report(b,bossHint(b),2.4);fx('boss');
+}
 function enemyAir(b){let a=b.enemyAct;if(!b.duel||a?.type!=='wind'||a.height!=='overhead')return 0;return Math.sin(Math.PI*clamp((b.t-a.start)/(a.end-a.start),0,1))*38}
 function heroDamage(b,a){if(b.duel&&a.move==='low'&&enemyAir(b)>18){report(b,'Enemy leapt over the sweep');floatText('EVADED','enemy','#a9e8dd');return}
- let st=stats(),pen=(stances[b.stance].pen||0)+(a.special?.id==='shard'?b.enemy.plate?2:99:0);let def=Math.max(0,b.enemy.def+(b.armor||0)*1.1-pen),d=Math.max(2,Math.round((st.atk*a.w.hit*a.factor*stances[b.stance].atk*(1+b.momentum/230)-def*.67)*(b.guild?matchup(s.className,b.enemy.className):1)));
+ let st=a.statSnapshot||fighterStats(b),pen=(stances[b.stance].pen||0)+(a.special?.id==='shard'?b.enemy.plate?2:99:0);let def=Math.max(0,b.enemy.def+(b.armor||0)*1.1-pen),d=Math.max(2,Math.round((st.atk*a.w.hit*a.factor*stances[b.stance].atk*(1+b.momentum/230)-def*.67)*(b.guild?matchup(s.className,b.enemy.className):1)));
  if(a.charged||a.special?.id==='shard'){b.armor=Math.max(0,b.armor-Math.ceil(a.w.crush||1));if(b.armor===0)floatText('ARMOUR OPEN','enemy','#efd99b')}
  if(b.eGuardUntil>b.t&&!a.charged&&a.special?.id!=='shard'){d=Math.max(1,Math.round(d*.35));floatText('BLOCK','enemy','#f1daad');fx('block')}
- b.hp=Math.max(0,b.hp-d);b.momentum=Math.min(100,b.momentum+(a.charged?16:10));b.eHurt=b.t+.19;report(b,'Hit! −'+d+' HP',1);floatText('-'+d,'enemy','#ffdfab');fx('hit');
+ if(b.boss&&b.phase===3&&b.enemyAct?.type==='recover')d=Math.round(d*1.35);d=damageEnemy(b,d);b.momentum=Math.min(100,b.momentum+(a.charged?16:10));b.eHurt=b.t+.19;report(b,'Hit! −'+d+' HP',1);floatText('-'+d,'enemy','#ffdfab');fx('hit');
 }
 function resolveAttack(b,a){if(a.hit||b.t<a.impact)return;a.hit=true;
  if(a.w.projectile){let dir=unit(b.h,b.e);b.bolts.push({p:{...b.h},dir,distance:0,attack:a});return}
@@ -125,21 +199,86 @@ function enemyHit(b,a){if(b.duel)b.enemyImpact={...a,until:b.t+.24};
  if(!within){floatText('EVADED','hero','#a9e8dd');b.momentum=Math.min(100,b.momentum+9);return}
  if(b.t<=b.parryUntil&&guardFits(b,a)){b.armor=Math.max(0,b.armor-2);b.momentum=Math.min(100,b.momentum+22);b.eNext=b.t+1.35;floatText('PERFECT PARRY','hero','#a4edff');fx('block');b.parryUntil=0;return}
  if(b.t<=b.invul){floatText('DODGE','hero','#9fe3c6');return}
- let st=stats(),d=Math.max(2,Math.round((b.enemy.atk*a.power-st.def*.68)*stances[b.stance].def*(b.guild?matchup(b.enemy.className,s.className):1)));
+ let st=fighterStats(b),d=Math.max(2,Math.round((b.enemy.atk*a.power-st.def*.68)*stances[b.stance].def*(b.guild?matchup(b.enemy.className,s.className):1)));
  if(b.guard&&b.stamina>=8&&guardFits(b,a)){b.stamina-=8;d=Math.max(1,Math.ceil(d*.33));floatText('GUARD −'+d,'hero','#ebd39f');fx('block')}else{floatText('-'+d,'hero','#ff9f9e');fx('hit');b.momentum=Math.max(0,b.momentum-18)}
- d=crewMitigate(b,a,d);if(b.protectiveCharges>0){b.protectiveCharges--;d=Math.ceil(d*.35)}s.hp=Math.max(0,s.hp-d);b.hurt=b.t+.23;
+ d=crewMitigate(b,a,d);if(b.guardAssistUntil>b.t){d=Math.max(1,Math.ceil(d*.55));b.guardAssistUntil=0;floatText('TAG COVER','hero','#a8efe5')}if(b.protectiveCharges>0){b.protectiveCharges--;d=Math.ceil(d*.35)}setFighterHP(b,fighterHP(b)-d);b.hurt=b.t+.23;
 }
-function enemyAI(b,dt){let e=b.enemy,brute=e.kind==='brute',quick=e.kind==='wolf'||e.className==='ranger',d=nearD(b.h,b.e),phase=b.hp<e.hp/3?3:b.hp<e.hp*2/3?2:1;
- if(phase!==b.phase){b.phase=phase;if(brute||b.entity?.boss){floatText(phase===2?'CARAPACE CRACKS':'FRENZY','enemy','#f9b46c');b.armor=Math.max(0,b.armor-1);fx('boss')}}
- if(b.enemyAct){let a=b.enemyAct;if(b.t>=a.end){if(a.type==='wind'){enemyHit(b,a);b.enemyAct={type:'recover',end:b.t+(brute?.8:.45)};b.eNext=b.t+(quick?.9:brute?1.45:1.25)/(1+.16*(phase-1))}else b.enemyAct=null}return}
+/* Each enemy owns a repeating attack script. Distance determines positioning, not random move selection. */
+const enemyMoves={
+ jab:{label:'QUICK JAB',height:'mid',reach:46,wind:.44,recovery:.31,radius:35,power:.78},
+ thrust:{label:'SPEAR THRUST',height:'mid',reach:88,wind:.72,recovery:.48,radius:39,power:1},
+ sweep:{label:'LOW SWEEP',height:'low',reach:58,wind:.74,recovery:.51,radius:57,power:.92},
+ high:{label:'HIGH SLASH',height:'high',reach:59,wind:.62,recovery:.39,radius:48,power:1},
+ cleave:{label:'HEAVY CLEAVE',height:'overhead',reach:78,wind:1.10,recovery:1.12,radius:70,power:1.44,heavy:true},
+ pounce:{label:'POUNCE',height:'overhead',reach:64,wind:.62,recovery:.65,radius:50,power:1.17},
+ slash:{label:'SLASH',height:'mid',reach:54,wind:.69,recovery:.50,radius:47,power:1},
+ bite:{label:'SNAP',height:'mid',reach:39,wind:.40,recovery:.30,radius:32,power:.8},
+ shield:{label:'SHIELD BASH',height:'mid',reach:46,wind:.83,recovery:.83,radius:49,power:1.16,guard:true},
+ riposte:{label:'GUARDED RIPOSTE',height:'mid',reach:70,wind:.91,recovery:.88,radius:50,power:1.22,guard:true},
+ arrow:{label:'AIMED ARROW',height:'mid',reach:192,wind:.95,recovery:.57,radius:30,power:1},
+ volley:{label:'LOW ARROW VOLLEY',height:'low',reach:190,wind:.76,recovery:.91,radius:56,power:1.17},
+ bolt:{label:'STORMLIGHT BOLT',height:'high',reach:176,wind:.93,recovery:.66,radius:37,power:1.20},
+ shard:{label:'SHARD ARC',height:'mid',reach:120,wind:1.12,recovery:1.05,radius:82,power:1.40,heavy:true},
+ practice:{label:'TRAINING THRUST',height:'mid',reach:76,wind:1.12,recovery:.95,radius:45,power:.8},
+ stomp:{label:'CRUSHING STOMP',height:'low',reach:75,wind:1.18,recovery:1.15,radius:76,power:1.40,heavy:true},
+ ultimate:{label:'BOSS ULTIMATE',height:'overhead',reach:112,wind:1.45,recovery:1.85,radius:90,power:1.85,heavy:true,ultimate:true}
+};
+const enemyStyles={
+ training:{name:'Training',pattern:['practice','practice','sweep'],speed:51,gap:.67,hint:'Slow thrusts, then a low sweep.'},
+ bandit:{name:'Cutthroat',pattern:['slash','sweep','high','cleave'],speed:76,gap:.37,hint:'Three quick slashes, then a heavy cleave.'},
+ wolf:{name:'Pack predator',pattern:['bite','bite','pounce'],speed:116,gap:.22,retreat:20,hint:'Two snaps, then a pounce with a longer opening.'},
+ skeleton:{name:'Spearman',pattern:['thrust','thrust','sweep','riposte'],speed:68,gap:.40,hint:'Long-reaching thrusts, sweep, guarded counter.'},
+ wraith:{name:'Warform',pattern:['high','slash','sweep','jab','cleave'],speed:94,gap:.22,hint:'Rapid varied strikes, then an overhead cleave.'},
+ scout:{name:'Skirmisher',pattern:['jab','sweep','jab','high'],speed:105,gap:.23,retreat:34,hint:'Fast hit-and-run strikes; chase the retreat.'},
+ hunter:{name:'Ambush hunter',pattern:['pounce','bite','sweep','pounce'],speed:113,gap:.28,retreat:25,hint:'Leaping ambush, snap, sweep, then another pounce.'},
+ archer:{name:'Marksman',pattern:['arrow','arrow','volley'],speed:79,gap:.32,keep:88,retreat:26,hint:'Two aimed shots, then a low volley. Close the gap.'},
+ carapace:{name:'Armoured sentinel',pattern:['shield','thrust','riposte','cleave'],speed:59,gap:.42,hint:'Blocks while winding up. Break its guard with charged attacks.'},
+ warden:{name:'Defensive duelist',pattern:['riposte','sweep','shield','cleave'],speed:62,gap:.43,hint:'Guard, low sweep, bash, then a slow cleave.'},
+ plate:{name:'Shardplate defender',pattern:['shield','riposte','stomp','cleave'],speed:51,gap:.47,hint:'Armour, guarded attacks and long recovery; charge or parry.'},
+ shardfoe:{name:'Shardweapon striker',pattern:['thrust','high','shard','cleave'],speed:83,gap:.31,hint:'Dangerous long reach and huge arcs; wait for its heavy recovery.'},
+ brute:{name:'Greatshell',pattern:['stomp','pounce','cleave'],speed:54,gap:.45,hint:'Crushing stomps, leaps and heavy blows.'},
+ commander:{name:'Commander',pattern:['thrust','riposte','cleave'],speed:76,gap:.35,hint:'Spears and guarded counters; occasionally targets the crew.'},
+ guildwarden:{name:'Guild sentinel',pattern:['thrust','shield','riposte','sweep'],speed:66,gap:.38,hint:'Defence and long reach; break the guard.'},
+ guildranger:{name:'Guild skirmisher',pattern:['jab','high','sweep','jab'],speed:112,gap:.20,retreat:31,hint:'Quick combinations and frequent backsteps.'},
+ guildarcanist:{name:'Guild channeler',pattern:['bolt','sweep','bolt','cleave'],speed:74,gap:.38,keep:78,retreat:22,hint:'Long-range bolts mixed with close defensive strikes.'},
+};
+function styleFor(b){return b.dummy?'brute':b.practice?'training':b.entity?.escortBoss?'commander':b.guild?'guild'+b.enemy.className:b.entity?.enemy in enemyStyles?b.entity.enemy:b.enemy.kind in enemyStyles?b.enemy.kind:'bandit'}
+function enemyProfile(b){return enemyStyles[styleFor(b)]||enemyStyles.bandit}
+function enemyPattern(b,p){if(!b.boss){
+ // Named guild opponents share their class fundamentals, but each rank opens with its own move.
+ if(b.guild){const rank=Math.max(0,Number(b.challenge?.id?.split('-')[0])||0),offset=rank%p.pattern.length;return p.pattern.slice(offset).concat(p.pattern.slice(0,offset))}
+ return p.pattern
+ }
+ let id=styleFor(b),phase=b.phase;
+ if(id==='brute')return phase===1?['stomp','pounce','cleave']:phase===2?['pounce','bite','sweep','pounce']:['ultimate','pounce','stomp'];
+ if(id==='commander'||id==='shardfoe')return phase===1?['riposte','thrust','cleave']:phase===2?['thrust','high','sweep','jab']:['ultimate','shard','thrust'];
+ if(id==='plate'||id==='carapace'||id==='warden')return phase===1?['shield','riposte','cleave']:phase===2?['shield','sweep','thrust','jab']:['ultimate','stomp','riposte'];
+ return phase===1?[...p.pattern.slice(0,2),'cleave']:phase===2?[...p.pattern.filter(x=>!enemyMoves[x].heavy),'jab']:['ultimate',p.pattern[0],'cleave'];
+}
+function shiftEnemy(b,dir,step){const old=b.e,p=fighterBounds(add(old,dir,step),b,'enemy');if(!b.obstacles.some(o=>nearD(p,o)<o.r+10)&&nearD(p,old)>.01){b.e=p;return true}if(!b.duel){const q=fighterBounds(add(old,{x:-dir.y,y:dir.x},step),b,'enemy');if(!b.obstacles.some(o=>nearD(q,o)<o.r+10)&&nearD(q,old)>.01){b.e=q;return true}}return false}
+function enemyAI(b,dt){
+ if(b.dummy==='target'||b.dummy==='tag')return;
+ advanceBossPhase(b);const p=enemyProfile(b),phase=b.boss?b.phase:1,phaseData=b.boss?bossPhases[phase-1]:null;
+ if(b.enemyAct){let a=b.enemyAct;
+  if(b.t>=a.end){if(a.type==='wind'){enemyHit(b,a);const recovery=a.recovery??(phaseData?.recovery||.60);b.enemyAct={type:'recover',end:b.t+recovery,backstep:a.backstep||0};b.eNext=Math.max(b.eNext,b.t+recovery+(a.gap??p.gap))}
+  else b.enemyAct=null}
+  else if(a.type==='recover'&&a.backstep>0){const step=Math.min(a.backstep,dt*86);shiftEnemy(b,unit(b.h,b.e),step);a.backstep-=step}
+  return
+ }
  if(b.t<b.eNext)return;
- let range=e.ranged?170:e.shard?88:brute?76:quick?43:55;
- if(e.ranged&&d<78){let dir=unit(b.h,b.e);b.e=fighterBounds(add(b.e,dir,dt*68),b,'enemy');return}if(d>range){let dir=unit(b.e,b.h),p=fighterBounds(add(b.e,dir,dt*(quick?113:brute?54:75)),b,'enemy');if(b.obstacles.some(o=>nearD(p,o)<o.r+10)){p=fighterBounds(add(b.e,{x:-dir.y,y:dir.x},dt*85),b,'enemy')}b.e=p;return}
- b.enemyCount=(b.enemyCount||0)+1;let scoutTarget=!!b.escort&&b.enemyCount%3===0&&(!b.guardianEscort||b.phase>=2),heavy=(brute||b.entity?.boss||b.entity?.storyBoss)&&b.enemyCount%3===0||e.shard&&b.enemyCount%2===0,target=scoutTarget?b.scout:b.h;
- if(e.plate&&b.enemyCount%3===1)b.eGuardUntil=b.t+1.1;
- let radius=scoutTarget?43:heavy?77:e.shard?62:quick?34:45,power=heavy?1.65:phase===3&&brute?1.18:1;
- let ultimate=heavy&&(brute||b.entity?.boss||b.entity?.storyBoss),height=b.duel?(heavy?'overhead':b.enemyCount%4===2?'low':b.enemyCount%4===3?'high':'mid'):'mid';
- b.enemyAct={type:'wind',heavy,ultimate,height,target:scoutTarget?'scout':'hero',targetPos:{...target},radius,power,start:b.t,end:b.t+(scoutTarget?1.45:heavy?1.05:quick?.53:.76)/(1+.10*(phase-1)),label:ultimate?'BOSS ULTIMATE':scoutTarget?'CREW TARGETED':height==='low'?'LOW SWEEP':height==='high'?'HIGH STRIKE':height==='overhead'?'OVERHEAD STRIKE':heavy?'CRUSHING BLOW':e.ranged?'RANGED VOLLEY':quick?'LUNGE':'INCOMING STRIKE'};b.escortThreat=scoutTarget;fx(heavy?'boss':'guard');
+ const pattern=enemyPattern(b,p),index=(b.enemyCount||0)%pattern.length,move=pattern[index],m=enemyMoves[move];
+ const d=nearD(b.h,b.e),reach=m.reach,pace=p.speed*(phaseData?.speed||1);
+ // Ranged fighters try to preserve room, but will still fight in a corner.
+ const rangedMove=['arrow','volley','bolt'].includes(move);
+ if(rangedMove&&p.keep&&d<p.keep&&shiftEnemy(b,unit(b.h,b.e),dt*pace*.82))return;
+ if(d>reach){shiftEnemy(b,unit(b.e,b.h),dt*pace);return}
+ b.enemyCount=(b.enemyCount||0)+1;
+ const scoutTarget=!!b.escort&&b.enemyCount%3===0&&(!b.guardianEscort||phase>=2),target=scoutTarget?b.scout:b.h;
+ const ultimate=!!m.ultimate,heavy=!!m.heavy,wind=scoutTarget?1.45:ultimate?1.45:m.wind*(phase===1&&b.boss?1.12:phase===2?.78:1);
+ const recovery=ultimate?1.85:m.recovery*(b.boss&&phase===2?.73:1),gap=p.gap*(b.boss&&phase===2?.62:1);
+ if(m.guard||b.boss&&phase===1&&index===0)b.eGuardUntil=b.t+wind;
+ b.enemyAct={type:'wind',move,heavy,ultimate,height:b.duel?m.height:'mid',target:scoutTarget?'scout':'hero',targetPos:{...target},radius:scoutTarget?43:m.radius,power:m.power*(b.boss&&phase===2?1.06:1),start:b.t,end:b.t+wind,recovery,gap,backstep:!b.boss&&p.retreat&&index===pattern.length-1?p.retreat:0,label:ultimate?'BOSS ULTIMATE':scoutTarget?'CREW TARGETED':m.label};
+ b.escortThreat=scoutTarget;fx(heavy?'boss':'guard');
 }
 function simulate(t){
  let b=battle;if(!active()){last=t;return}let dt=Math.min(.045,Math.max(0,(t-(last||t))/1000));last=t;if(b.combo){tickCombo(b);return}if(paused())return;let hx=b.h.x,ex=b.e.x;b.t+=dt;b.elapsed+=dt;posture(b);
@@ -147,47 +286,62 @@ function simulate(t){
  if(input.a!==null&&performance.now()-input.a>480&&!b.attack)b.charging=true;
  if(b.dash){b.h=fighterBounds(add(b.h,b.dash.dir,dt*220),b);if(b.t>=b.dash.end)b.dash=null}
  else if(input.x||!b.duel&&input.y){b.approach=null;b.walkTarget=null;moveArena(input.x,input.y,dt,b)}
- else if(b.approach){let action=b.approach,w=wp(),reach=w.range+(action.special?.id==='shard'?22:0);if(b.t>action.until){b.approach=null;report(b,'Could not reach — move with D-pad')}else if(nearD(b.h,b.e)<=reach+w.move*.6){b.approach=null;attack(action.charged,action.special,action.move)}else{let dir=unit(b.h,b.e),old={...b.h};moveArena(dir.x,dir.y,dt,b);if(nearD(old,b.h)<.01)moveArena(-dir.y,dir.x,dt,b)}}
+ else if(b.approach){let action=b.approach,w=wp(action.special),reach=w.range+(action.special?.id==='shard'?22:0);if(b.t>action.until){b.approach=null;report(b,'Could not reach — move with D-pad')}else if(nearD(b.h,b.e)<=reach+w.move*.6){b.approach=null;attack(action.charged,action.special,action.move)}else{let dir=unit(b.h,b.e),old={...b.h};moveArena(dir.x,dir.y,dt,b);if(nearD(old,b.h)<.01)moveArena(-dir.y,dir.x,dt,b)}}
  else if(b.walkTarget){b.walkTarget=fighterBounds(b.walkTarget,b);let d=nearD(b.h,b.walkTarget);if(d<5)b.walkTarget=null;else{let dir=unit(b.h,b.walkTarget);moveArena(dir.x,dir.y,dt,b)}}
  if(b.queuedAttack&&b.t>=b.next&&!b.attack&&!b.dash){let a=b.queuedAttack;b.queuedAttack=null;if(b.t<=a.until)requestAttack(a.charged,a.special,a.move)}
  if(b.guard)b.stamina=Math.max(0,b.stamina-dt*9);else if(!b.attack&&input.a===null)b.stamina=Math.min(100,b.stamina+dt*22);
  if(b.attack){resolveAttack(b,b.attack);if(b.t>=b.attack.end)b.attack=null}
- for(let p of b.bolts){let step=dt*350;p.p=add(p.p,p.dir,step);p.distance+=step;if(nearD(p.p,b.e)<23){heroDamage(b,p.attack);p.distance=999}}
+ for(let p of b.bolts){let step=dt*(p.attack.special?.id==='gust'?310:p.attack.special?.id==='flare'?250:350);p.p=add(p.p,p.dir,step);p.distance+=step;if(nearD(p.p,b.e)<23){heroDamage(b,p.attack);p.distance=999}}
  b.bolts=b.bolts.filter(p=>p.distance<p.attack.w.range&&p.p.x>0&&p.p.x<480&&p.p.y>45&&p.p.y<300);
  enemyAI(b,dt);b.hVelocity=dt?(b.h.x-hx)/dt:0;b.eVelocity=dt?(b.e.x-ex)/dt:0;b.escortThreat=b.enemyAct?.target==='scout'&&b.enemyAct.type==='wind';
- if(b.members.length){for(let [i,m] of b.members.entries()){let target=b.order==='protect'?(b.escort?b.scout:b.h):b.e,dir=unit(m,target),d=nearD(m,target);if(d>44)m.x+=dir.x*dt*65,m.y+=dir.y*dt*65;if(b.t>=m.at){m.at=b.t+2.3-i*.12;if(b.order!=='protect'&&nearD(m,b.e)<70){let damage=3+(PARTY[m.id].atk||0)+(s.chapter2.trust[m.id]||0);b.hp=Math.max(0,b.hp-damage);floatText('-'+damage,'enemy','#9ec9c9');m.swing=b.t+.24}else if(b.order==='protect'&&m.id==='rock'&&s.hp<stats().hp){s.hp=Math.min(stats().hp,s.hp+2)}}}}
+ if(b.members.length){for(let [i,m] of b.members.entries()){let target=b.order==='protect'?(b.escort?b.scout:b.h):b.e,dir=unit(m,target),d=nearD(m,target);if(d>44)m.x+=dir.x*dt*65,m.y+=dir.y*dt*65;if(b.t>=m.at){m.at=b.t+2.3-i*.12;if(b.order!=='protect'&&nearD(m,b.e)<70){let damage=3+(PARTY[m.id].atk||0)+(s.chapter2.trust[m.id]||0);damage=damageEnemy(b,damage);floatText('-'+damage,'enemy','#9ec9c9');m.swing=b.t+.24}else if(b.order==='protect'&&m.id==='rock'&&fighterHP(b)<fighterStats(b).hp){setFighterHP(b,fighterHP(b)+2)}}}}
+ b.remnants=(b.remnants||[]).filter(m=>m.until>b.t);for(let id of tagReserves(b))b.fighters[id].stamina=Math.min(100,b.fighters[id].stamina+dt*12);if(fighterHP(b)<=0&&b.hp>0&&(!b.escort||b.escortHP>0)){const next=tagReserves(b)[0];if(next)swapFighter(b,next,true)}
  if(b.t-liveUI>.13||b.t<liveUI){liveUI=b.t;hud(b)}
- if(b.hp<=0||s.hp<=0||b.escort&&b.escortHP<=0){clean();if(b.practice){finishPractice(b.hp<=0);return}if(b.hp<=0&&s.hp>0&&(!b.escort||b.escortHP>0))finishBattle('win');else finishBattle('loss')}
+ if(b.hp<=0||fighterHP(b)<=0||b.escort&&b.escortHP<=0){clean();if(b.dummy){finishDummy(b.hp<=0?'win':'loss');return}if(b.practice){finishPractice(b.hp<=0);return}if(b.hp<=0&&(fighterHP(b)>0||tagReserves(b).length)&&(!b.escort||b.escortHP>0)){if(s.hp<=0)s.hp=1;finishBattle('win');}else finishBattle('loss')}
 }
+function finishDummy(result){
+ const b=battle;if(!b||b.done)return;b.done=true;b.result=result;b.rewards={items:{},xp:0,gold:0,skillXP:0,points:0};const saved=s.arenaSnapshot;if(saved){s.hp=saved.hp;s.mp=saved.mp;delete s.arenaSnapshot}clean();renderAll();safeSave();
+}
+function dummyMenu(){
+ if(battle)return;openModal('<div class="eyebrow">BRIDGE FOUR · PRACTICE YARD</div><h2>Training dummy</h2><p>Practice safely. No XP, currency, quest progress, health or supplies are gained or lost. Trial crew are available if no one has joined yet.</p><div class="choice-stack"><button data-drill="target"><b>Weapon practice</b> · stationary target</button><button data-drill="tag"><b>Tag-team practice</b> · swaps and assists</button><button data-drill="boss"><b>Boss simulation</b> · all three phases and crew shield</button></div><button id="dummyCancel" class="quiet wide">Leave</button>');$$('[data-drill]').forEach(el=>el.onclick=()=>{let mode=el.dataset.drill;closeModal();startDummy(mode)});$('#dummyCancel').onclick=closeModal;
+}
+function startDummy(mode){
+ if(battle||!['target','tag','boss'].includes(mode))return;const hp=s.hp,mp=s.mp;s.arenaSnapshot={hp,mp};s.hp=stats().hp;s.mp=stats().mp;
+ startBattle({id:'practice-dummy-'+mode,type:'enemy',enemy:'bandit',random:true,dummy:mode,boss:mode==='boss'});if(!battle){s.hp=hp;s.mp=mp;delete s.arenaSnapshot}
+}
+const baseRewards=renderBattleRewards;renderBattleRewards=function(){
+ let b=battle;if(!b?.dummy)return baseRewards();let el=$('#battleRewards');el.hidden=!b.done;if(!b.done)return;
+ el.innerHTML='<div class="eyebrow">PRACTICE COMPLETE</div><div class="reward-totals"><div><strong>'+b.hits+'</strong><small>Hits</small></div><div><strong>'+b.totalDamage+'</strong><small>Damage</small></div><div><strong>'+b.tags+'</strong><small>Tags</small></div>'+(b.boss?'<div><strong>'+b.phase+'/3</strong><small>Phases reached</small></div>':'')+'</div><p>All campaign resources and progress restored. The dummy is ready for another drill.</p>';
+};
 function finishPractice(won){let b=battle;b.done=true;b.result=won?'win':'loss';s.hp=b.practiceHP;s.mp=b.practiceMP;delete s.arenaSnapshot;s.chapter1.trained=won;s.combatLessons=Math.max(1,s.combatLessons||0);b.rewards={items:{},xp:0,gold:0,skillXP:0};if(won){s.gold+=12;b.rewards.gold=12;addItem('potion',1);b.rewards.items.potion=1;log('Training complete. Gaz’s crew trusts your spear.');}renderAll();safeSave()}
-const baseFinish=finishBattle;finishBattle=function(result){let b=battle;clean();let shardDrop=false;if(result==='win'&&!b.guild){s.combatLessons=(s.combatLessons||0)+1;if(b.entity?.chapterTrial){s.chapter1[b.entity.chapterTrial]=true;log('Trial cleared: '+b.enemy.name);}shardDrop=!!b.enemy.shard&&Math.random()<.65}if(!b.guild)advanceClock(Math.max(8,Math.floor((b.elapsed||5)/4)),false);let escort=b.escort;if(b.guardianEscort){b.escort=false;if(result==='win'&&b.escortHP>0){s.chapter1.alignment++;log('Protected the surviving bridgeman against the guardian.')}}baseFinish(result);if(b.guardianEscort)b.escort=escort;if(shardDrop){rewardItem(b.rewards,'shardblade');log('Recovered a Shardblade from the deserter.');renderBattleRewards();safeSave()}};
+const baseFinish=finishBattle;finishBattle=function(result){let b=battle;if(b.dummy){finishDummy(result);return}clean();let shardDrop=false;if(result==='win'&&!b.guild){s.combatLessons=(s.combatLessons||0)+1;if(b.entity?.chapterTrial){s.chapter1[b.entity.chapterTrial]=true;log('Trial cleared: '+b.enemy.name);}shardDrop=!!b.enemy.shard&&Math.random()<.65}if(!b.guild)advanceClock(Math.max(8,Math.floor((b.elapsed||5)/4)),false);let escort=b.escort;if(b.guardianEscort){b.escort=false;if(result==='win'&&b.escortHP>0){s.chapter1.alignment++;log('Protected the surviving bridgeman against the guardian.')}}baseFinish(result);if(b.guardianEscort)b.escort=escort;if(shardDrop){rewardItem(b.rewards,'shardblade');log('Recovered a Shardblade from the deserter.');renderBattleRewards();safeSave()}};
 const originalBattle=startBattle;startBattle=function(e){if(e.storyBoss&&!s.syl&&!(s.chapter1.trialA&&s.chapter1.trialB&&s.chapter1.rescued)){toast('Clear both trial chambers and help the wounded crew.');return}audio.cancelVoice();originalBattle(e)};
 const comboSymbols={right:'→',left:'←',up:'↑',down:'↓',a:'A',b:'B'};
-function crewAvailable(b){return !!(b?.members?.length&&b.enemyAct?.type==='wind'&&b.enemyAct.ultimate&&b.t>=(b.crewSpecialNext||0))}
+function crewAvailable(b){return !!(tagReserves(b||{}).length&&b.enemyAct?.type==='wind'&&b.enemyAct.ultimate&&b.t>=(b.crewSpecialNext||0))}
 function crewMitigate(b,a,damage){if(a.ultimate&&b.crewShieldUntil>b.t){b.crewShieldUntil=0;b.crewGuarded=true;floatText('CREW SHIELD','hero','#a8efe5');return Math.max(1,Math.ceil(damage*.25))}return damage}
 function beginCombo(kind){
  const b=battle;if(!active()||b.combo)return;
- if(kind==='syl'&&(!s.syl||s.equip.weapon!=='sylspear'||s.mp<8||b.t<(b.sylNext||0)||b.stamina<wp().cost)){report(b,'Syl needs 8 SL, stamina and recovery');return}
+ if(kind==='syl'&&(fighterId(b)!=='kaladin'||!s.syl||s.equip.weapon!=='sylspear'||s.mp<8||b.t<(b.sylNext||0)||b.stamina<wp().cost||b.attack||b.t<b.next||b.dash)){report(b,'Syl needs 8 SL, stamina and recovery');return}
  if(kind==='crew'&&!crewAvailable(b)){report(b,'Crew shield is available during a boss ultimate');return}
  const seq=kind==='syl'?['right','a','up']:['down','b','left'];
  b.combo={kind,seq,index:0,deadline:performance.now()+3500};
- openModal('<div class="eyebrow">TIMED SPECIAL</div><h2>'+(kind==='syl'?'Syl · Lashing strike':'Bridge Four · Shield wall')+'</h2><p>Tap the three inputs in order before time runs out. Combat is briefly paused.</p><div id="comboSequence" class="combo-sequence">'+seq.map((v,i)=>'<span data-combo-step="'+i+'">'+comboSymbols[v]+'</span>').join('')+'</div><progress id="comboTimer" max="3500" value="3500"></progress><p id="comboTime">3.5 s remaining</p><div class="combo-keys">'+Object.keys(comboSymbols).map(k=>'<button data-combo-key="'+k+'" aria-label="'+k+'">'+comboSymbols[k]+'</button>').join('')+'</div><button id="comboCancel" class="quiet wide">Cancel</button>');
+ openModal('<div class="eyebrow">TIMED SPECIAL</div><h2>'+(kind==='syl'?'Syl · Radiant surge':'Bridge Four · Shield wall')+'</h2><p>Tap the three inputs in order before time runs out. Combat is briefly paused.</p><div id="comboSequence" class="combo-sequence">'+seq.map((v,i)=>'<span data-combo-step="'+i+'">'+comboSymbols[v]+'</span>').join('')+'</div><progress id="comboTimer" max="3500" value="3500"></progress><p id="comboTime">3.5 s remaining</p><div class="combo-keys">'+Object.keys(comboSymbols).map(k=>'<button data-combo-key="'+k+'" aria-label="'+k+'">'+comboSymbols[k]+'</button>').join('')+'</div><button id="comboCancel" class="quiet wide">Cancel</button>');
  $$('[data-combo-key]').forEach(el=>el.onclick=()=>comboInput(el.dataset.comboKey));$('#comboCancel').onclick=()=>endCombo(false,'Cancelled');
 }
 function endCombo(success,reason='Sequence missed'){
  let b=battle,q=b?.combo;if(!q)return;b.combo=null;closeModal();
  if(!success){if(q.kind==='syl')b.sylNext=b.t+2;else b.crewSpecialNext=b.t+2;report(b,reason,1.5);return}
- if(q.kind==='syl'){s.mp-=8;b.sylNext=b.t+6;requestAttack(false,{id:'shard',factor:2.15,syl:true})}
+ if(q.kind==='syl'){s.mp-=8;b.sylNext=b.t+12;b.radiantUntil=b.t+7;b.radiantStart=b.t;requestAttack(false,{id:'shard',factor:2.15,syl:true});floatText('RADIANT SURGE','hero','#c6faff');fx('magic')}
  else{b.crewShieldUntil=b.t+3;b.crewSpecialNext=b.t+8;report(b,'Shield wall ready · ultimate damage reduced by 75%',1.8);fx('guard')}
 }
 function tickCombo(b){let q=b.combo;if(!q)return;if($('#modal').hidden){endCombo(false,'Sequence cancelled');return}let remaining=Math.max(0,q.deadline-performance.now());if(!remaining){endCombo(false,'Time ran out');return}let meter=$('#comboTimer'),label=$('#comboTime');if(meter)meter.value=remaining;if(label)label.textContent=(remaining/1000).toFixed(1)+' s remaining'}
 function comboInput(key){let b=battle,q=b?.combo;if(!q)return false;if(performance.now()>=q.deadline){endCombo(false,'Time ran out');return true}if(key!==q.seq[q.index]){endCombo(false,'Wrong input — sequence missed');return true}q.index++;let el=$('[data-combo-step="'+(q.index-1)+'"]');if(el)el.classList.add('complete');fx('click');if(q.index===q.seq.length)endCombo(true);return true}
-function tactics(){let b=battle;if(!active())return;clean();let list=skillActions.filter(a=>!['attack','guard','run'].includes(a.id)&&(!a.escort||b.escort)&&(!a.ideal||s.chapter2.ideal)&&(!a.bond||syltier()>=a.bond)&&(!a.skill||rankOf(a.skill)>0&&(!a.kind||a.kind!=='flame'||s.syl)));
- if(ITEMS[s.equip.weapon]?.shard)list.unshift(s.equip.weapon==='sylspear'?{id:'sylcombo',name:'Syl · Lashing strike',mp:8,note:'8 SL · timed 3-input special'}:{id:'shard',name:'Shard strike',note:wp().cost+' stamina · armour-piercing surge'});if(crewAvailable(b))list.unshift({id:'crewcombo',name:'Crew shield wall',note:'Timed defence against the boss ultimate'});
- openModal('<div class="eyebrow">PAUSED · TACTICS</div><h2>Battle orders</h2><p>Choose an ability, stance or crew order. Combat is paused while this menu is open.</p>'+(b.duel?'<details class="duel-help"><summary>Directional attacks</summary><p>→ + A: advancing strike · ↓ + A: low sweep · ↑ then A: aerial strike · in air ↓ + A: dive · crouch then ↑ + A: rising strike. Hold B to guard; use ↓ + B against low attacks.</p></details>':'')+'<div class="choice-stack">'+list.map(a=>'<button data-tech="'+a.id+'" '+((a.mp&&s.mp<a.mp)||['heal','aidcrew'].includes(a.id)&&!s.bag.potion?'disabled':'')+'><b>'+a.name+'</b> · '+a.note+'</button>').join('')+'</div><h3>Stance</h3><div class="shop-tabs">'+Object.entries(stances).filter(([k])=>k==='balanced'||s.level>=2||s.chapter1.trained).map(([k,v])=>'<button data-stance="'+k+'" '+(b.stance===k?'class="selected"':'')+'>'+v.name+'</button>').join('')+'</div>'+(b.members.length?'<h3>Crew orders</h3><div class="shop-tabs"><button data-order="focus">Focus fire</button><button data-order="protect">Protect</button></div>':'')+'<button id="arenaEscape" class="quiet wide">Retreat</button><button id="arenaResume" class="primary wide">Resume</button>');
- $$('[data-tech]').forEach(el=>el.onclick=()=>{let id=el.dataset.tech;closeModal();ability(id)});$$('[data-stance]').forEach(el=>el.onclick=()=>{b.stance=el.dataset.stance;closeModal()});$$('[data-order]').forEach(el=>el.onclick=()=>{b.order=el.dataset.order;closeModal()});$('#arenaResume').onclick=closeModal;$('#arenaEscape').onclick=()=>{closeModal();if(b.practice){finishPractice(false);return}finishBattle('escape')};
+function tactics(){let b=battle;if(!active())return;clean();let list=skillActions.filter(a=>(fighterId(b)==='kaladin'||['heal','aidcrew','intercept'].includes(a.id))&&!['attack','guard','run'].includes(a.id)&&(!a.escort||b.escort)&&(!a.ideal||s.chapter2.ideal)&&(!a.bond||syltier()>=a.bond)&&(!a.skill||rankOf(a.skill)>0&&(!a.kind||a.kind!=='flame'||s.syl)));
+ if(fighterId(b)==='kaladin'&&ITEMS[s.equip.weapon]?.shard){list.unshift({id:s.equip.weapon==='sylspear'?'gust':'flare',name:s.equip.weapon==='sylspear'?'Wind gust':'Shard flare',mp:7,note:'7 SL · ranged energy projectile'});list.unshift(s.equip.weapon==='sylspear'?{id:'sylcombo',name:'Syl · Radiant surge',mp:8,note:'8 SL · timed strike + 7s power-up'}:{id:'shard',name:'Shard strike',note:wp().cost+' stamina · armour-piercing surge'});}if(Object.keys(b.fighters||{}).length>1)list.unshift({id:'tag',name:'Tag team',note:'Take control of another fighter'});if(crewAvailable(b))list.unshift({id:'crewcombo',name:'Crew shield wall',note:'Timed defence against the boss ultimate'});
+ openModal('<div class="eyebrow">PAUSED · TACTICS</div><h2>Battle orders</h2><p>Choose an ability, stance or crew order. Combat is paused while this menu is open.</p>'+(b.duel?'<details class="duel-help"><summary>Directional attacks</summary><p>→ + A: advancing strike · ↓ + A: low sweep · ↑ then A: aerial strike · in air ↓ + A: dive · crouch then ↑ + A: rising strike. Hold B to guard; use ↓ + B against low attacks.</p></details>':'')+'<div class="choice-stack">'+list.map(a=>'<button data-tech="'+a.id+'" '+((a.mp&&s.mp<a.mp)||['heal','aidcrew'].includes(a.id)&&!s.bag.potion&&!b.dummy?'disabled':'')+'><b>'+a.name+'</b> · '+a.note+'</button>').join('')+'</div><h3>Stance</h3><div class="shop-tabs">'+Object.entries(stances).filter(([k])=>k==='balanced'||s.level>=2||s.chapter1.trained).map(([k,v])=>'<button data-stance="'+k+'" '+(b.stance===k?'class="selected"':'')+'>'+v.name+'</button>').join('')+'</div>'+(b.members.length?'<h3>Crew orders</h3><div class="shop-tabs"><button data-order="focus">Focus fire</button><button data-order="protect">Protect</button></div>':'')+'<button id="arenaEscape" class="quiet wide">Retreat</button><button id="arenaResume" class="primary wide">Resume</button>');
+ $$('[data-tech]').forEach(el=>el.onclick=()=>{let id=el.dataset.tech;closeModal();ability(id)});$$('[data-stance]').forEach(el=>el.onclick=()=>{b.stance=el.dataset.stance;closeModal()});$$('[data-order]').forEach(el=>el.onclick=()=>{b.order=el.dataset.order;closeModal()});$('#arenaResume').onclick=closeModal;$('#arenaEscape').onclick=()=>{closeModal();if(b.dummy){finishDummy('escape');return}if(b.practice){finishPractice(false);return}finishBattle('escape')};
 }
-function ability(id){let b=battle;if(!active())return;let a=stats();if(id==='sylcombo'){beginCombo('syl');return}else if(id==='crewcombo'){beginCombo('crew');return}else if(id==='heal'){if(takeItem('potion')){s.hp=Math.min(a.hp,s.hp+30);fx('heal')}}else if(id==='aidcrew'){if(b.escort&&takeItem('potion')){b.escortHP=Math.min(60,b.escortHP+25);b.crewAided=true;fx('heal')}}else if(id==='intercept'){b.intercept=true;b.crewGuarded=true;floatText('INTERPOSE','hero','#eee2a5')}else if(id==='protectlash'&&s.mp>=6){s.mp-=6;b.protectiveCharges=2;fx('magic')}else if(id==='sylmend'&&s.mp>=8){s.mp-=8;s.hp=Math.min(a.hp,s.hp+25);fx('heal')}else if(id==='shard'&&ITEMS[s.equip.weapon]?.shard&&b.stamina>=wp().cost){requestAttack(false,{id:'shard',factor:1.9})}else{let k=SKILL_ATTACKS[id]||id==='sylwind'&&{mp:10,base:2.1,per:0,skill:'power'};if(k&&s.mp>=k.mp&&b.t>=b.next&&!b.attack&&!b.dash&&b.stamina>=wp().cost){s.mp-=k.mp;requestAttack(false,{id,factor:k.base+k.per*rankOf(k.skill)})}}hud(b)}
+function ability(id){let b=battle;if(!active())return;let a=fighterStats(b);if(id==='tag'){tagMenu();return}else if(id==='gust'||id==='flare'){if(fighterId(b)==='kaladin'&&ITEMS[s.equip.weapon]?.shard&&s.mp>=7&&b.stamina>=wp({id}).cost&&b.t>=b.next&&!b.attack&&!b.dash){s.mp-=7;requestAttack(false,{id,factor:1.36});}else report(b,'Need 7 SL, stamina and weapon recovery');return}else if(id==='sylcombo'){beginCombo('syl');return}else if(id==='crewcombo'){beginCombo('crew');return}else if(id==='heal'){if(b.dummy||takeItem('potion')){setFighterHP(b,fighterHP(b)+30);fx('heal')}}else if(id==='aidcrew'){if(b.escort&&(b.dummy||takeItem('potion'))){b.escortHP=Math.min(60,b.escortHP+25);b.crewAided=true;fx('heal')}}else if(id==='intercept'){b.intercept=true;b.crewGuarded=true;floatText('INTERPOSE','hero','#eee2a5')}else if(id==='protectlash'&&s.mp>=6){s.mp-=6;b.protectiveCharges=2;fx('magic')}else if(id==='sylmend'&&fighterId(b)==='kaladin'&&s.mp>=8){s.mp-=8;s.hp=Math.min(a.hp,s.hp+25);fx('heal')}else if(id==='shard'&&fighterId(b)==='kaladin'&&ITEMS[s.equip.weapon]?.shard&&b.stamina>=wp().cost){requestAttack(false,{id:'shard',factor:1.9})}else{let k=SKILL_ATTACKS[id]||id==='sylwind'&&{mp:10,base:2.1,per:0,skill:'power'};if(k&&s.mp>=k.mp&&b.t>=b.next&&!b.attack&&!b.dash&&b.stamina>=wp().cost){s.mp-=k.mp;requestAttack(false,{id,factor:k.base+k.per*rankOf(k.skill)})}}hud(b)}
 const oldUpdate=updatePad;updatePad=function(){oldUpdate();if(active()&&$('#modal').hidden){$('#aLabel').textContent='Attack';$('#bLabel').textContent=battle.duel?'Block':'Dodge / guard';$('#controllerMode').textContent=battle.duel?'DUEL · ↑ JUMP · ↓ CROUCH':'PRECISION COMBAT'}};
 const aPad=$('#aPad'),bPad=$('#bPad'),aClick=aPad.onclick,bClick=bPad.onclick,selectClick=$('#selectPad').onclick;
 let lastA=0,lastB=0;
@@ -228,7 +382,38 @@ function person(c,p,kind,face,tint=null,size=1){
  c.restore();
 }
 const atlas=new Image();atlas.onload=()=>{arenaEnemyReady=true};atlas.src='assets/combat-sprites.webp';const cut={brute:[858,512,678,512],wolf:[985,0,551,500],bandit:[505,0,480,500],skeleton:[0,512,428,512],wraith:[428,512,430,512]};
-function enemyArt(b){let k=b.enemy.kind,p=b.e,brute=k==='brute',tint=b.enemy.plate?'hue-rotate(95deg) saturate(.65)':b.enemy.shard?'hue-rotate(200deg)':b.enemy.tint||null;ctx.save();if(tint)ctx.filter=tint;if(b.eHurt>b.t)ctx.globalAlpha=.65;let image=cut[k];if(window.BridgeArt?.enemy(ctx,k,p.x,p.y+8,brute?105:k==='wolf'?62:73,{tint:tint||'',flash:b.eHurt>b.t,flip:p.x<b.h.x})){ctx.restore();return}if(image&&arenaEnemyReady&&atlas.naturalWidth){let scaleX=atlas.naturalWidth/1536,scaleY=atlas.naturalHeight/1024;let size=brute?96:k==='wolf'?56:66;ctx.drawImage(atlas,image[0]*scaleX,image[1]*scaleY,image[2]*scaleX,image[3]*scaleY,p.x-size/2,p.y-size*.80,size,size)}else person(ctx,p,'bandit',unit(p,b.h),null,1.25);ctx.restore()}
+function drawPracticeDummy(c,x,y,size=1,flash=false){
+ c.save();c.translate(x,y);c.scale(size,size);c.globalAlpha=flash?.65:1;
+ c.fillStyle='#412c21';c.fillRect(-2,-28,4,30);c.fillRect(-15,-3,30,4);c.fillStyle='#a9844a';c.fillRect(-12,-24,24,5);c.fillStyle='#b99a5c';c.fillRect(-9,-28,18,18);c.fillStyle='#e1c286';c.fillRect(-7,-26,14,4);c.fillStyle='#805e39';c.fillRect(-8,-19,16,3);c.fillRect(-5,-34,10,7);c.fillStyle='#d7b76c';c.fillRect(-4,-35,8,6);c.strokeStyle='#614628';c.lineWidth=1.2;c.strokeRect(-9,-28,18,18);c.strokeRect(-5,-35,10,8);c.fillStyle='#c05045';c.beginPath();c.arc(0,-19,3.8,0,Math.PI*2);c.fill();c.restore()
+}
+window.BridgeDummyArt=drawPracticeDummy;
+function activePerson(c,b,p,face,t,size=1.16){
+ let id=fighterId(b);
+ if(id==='kaladin')person(c,p,'hero',face,b.hurt>b.t?'brightness(1.6)':radiant(b)?'brightness(1.22) saturate(1.2)':null,size);
+ else person(c,p,'party',face,b.hurt>b.t?'brightness(1.6)':CREW_LOADOUT[id].tint,size);
+}
+function radiantFX(c,b,x,y,t,scale=1){
+ if(!radiant(b))return;const left=b.radiantUntil-b.t,z=Math.max(0,Math.min(1,left)),pulse=.84+Math.sin(t/115)*.13;
+ c.save();c.globalCompositeOperation='screen';c.globalAlpha=z;
+ // A tall blue-white Stormlight mantle, not a recoloured enemy sprite.
+ const g=c.createRadialGradient(x,y-48*scale,5,x,y-54*scale,81*scale);g.addColorStop(0,'#d5fbffbf');g.addColorStop(.26,'#79e6ff8c');g.addColorStop(.62,'#55c8ff45');g.addColorStop(1,'#49bbff00');c.fillStyle=g;c.fillRect(x-83*scale,y-142*scale,166*scale,166*scale);
+ c.shadowColor='#7fe8ff';c.shadowBlur=13*scale;
+ for(let side of [-1,1])for(let i=0;i<5;i++){let shift=Math.sin(t/140+i*1.4)*4*scale,base=side*(17+i*5)*scale;c.strokeStyle=i%2?'#b3edff9a':'#48cfffbe';c.lineWidth=(i%2?1.6:2.8)*scale;c.beginPath();c.moveTo(x+base,y-3*scale);c.quadraticCurveTo(x+base+side*17*scale+shift,y-37*scale,x+base+side*9*scale,y-56*scale);c.quadraticCurveTo(x+base+side*18*scale,y-71*scale,x+base+shift,y-(83+i*5)*scale);c.stroke()}
+ for(let j=0;j<21;j++){let ang=t/370+j*2.39,rad=(23+(j%5)*8)*scale,xx=x+Math.cos(ang)*rad,yy=y-42*scale+Math.sin(ang)*rad*.9;c.strokeStyle=j%3?'#7ddfff':'#f5ffff';c.lineWidth=j%3?1:2;c.beginPath();c.moveTo(xx,yy+8*scale);c.lineTo(xx+Math.sin(ang)*5*scale,yy-9*scale);c.stroke()}
+ c.restore();ring(c,x,y+3,38*scale,10*scale,'#89eaff');ring(c,x,y+3,28*scale,7*scale,'#e1ffff');
+ if(b.t-b.radiantStart<.4){c.save();c.globalAlpha=.30*(1-(b.t-b.radiantStart)/.4);c.fillStyle='#cbf8ff';c.fillRect(0,0,480,312);c.restore()}
+}
+function radiantSpear(c,b,x,y,t,duel=false){if(!radiant(b))return;c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(1,b.radiantUntil-b.t);c.shadowColor='#48defe';c.shadowBlur=18;c.strokeStyle='#a4f3ff';c.lineWidth=3.5;c.lineCap='round';
+ let face=duel?{x:1,y:0}:b.face;let from=duel?{x:x-54,y:y-41}:{x:x-face.x*17,y:y-18-face.y*12},to=duel?{x:x+50,y:y-92}:{x:x+face.x*37,y:y-18+face.y*12};
+ c.beginPath();c.moveTo(from.x,from.y);c.lineTo(to.x,to.y);c.stroke();c.shadowBlur=7;c.strokeStyle='#e8ffff';c.lineWidth=1.35;c.stroke();
+ c.fillStyle='#d4ffff';c.beginPath();c.arc(to.x,to.y,3+Math.sin(t/80)*.9,0,Math.PI*2);c.fill();c.restore()
+}
+function drawMagicBolt(c,bolt,sideView=false,y=DUEL_Y){
+ let special=bolt.attack.special?.id;if(special!=='gust'&&special!=='flare')return false;
+ let x=bolt.p.x,yy=sideView?y-58:bolt.p.y-10,wind=special==='gust';c.save();c.shadowBlur=12;c.shadowColor=wind?'#a5f0ff':'#ffbe6f';c.fillStyle=wind?'#c3faff':'#ffad4d';c.strokeStyle=wind?'#c5f6ff':'#fff0ad';c.lineWidth=2.3;
+ for(let i=0;i<3;i++){c.globalAlpha=.85-i*.22;c.beginPath();c.ellipse(x-bolt.dir.x*i*8,yy-bolt.dir.y*i*8,wind?12-i*2:8-i*2,wind?6-i:8-i*2,Math.atan2(bolt.dir.y,bolt.dir.x),0,Math.PI*2);wind?c.stroke():c.fill()}c.restore();return true
+}
+function enemyArt(b){if(b.dummy){drawPracticeDummy(ctx,b.e.x,b.e.y+6,1.75,b.eHurt>b.t);return}let k=b.enemy.kind,p=b.e,brute=k==='brute',tint=b.enemy.plate?'hue-rotate(95deg) saturate(.65)':b.enemy.shard?'hue-rotate(200deg)':b.enemy.tint||null;ctx.save();if(tint)ctx.filter=tint;if(b.eHurt>b.t)ctx.globalAlpha=.65;let image=cut[k];if(window.BridgeArt?.enemy(ctx,k,p.x,p.y+8,brute?105:k==='wolf'?62:73,{tint:tint||'',flash:b.eHurt>b.t,flip:p.x<b.h.x})){ctx.restore();return}if(image&&arenaEnemyReady&&atlas.naturalWidth){let scaleX=atlas.naturalWidth/1536,scaleY=atlas.naturalHeight/1024;let size=brute?96:k==='wolf'?56:66;ctx.drawImage(atlas,image[0]*scaleX,image[1]*scaleY,image[2]*scaleX,image[3]*scaleY,p.x-size/2,p.y-size*.80,size,size)}else person(ctx,p,'bandit',unit(p,b.h),null,1.25);ctx.restore()}
 function drawArena(b,t){ctx.setTransform(cv.width/480,0,0,cv.height/312,0,0);let c=ctx;c.globalAlpha=1;c.filter='none';c.fillStyle='#39464d';c.fillRect(0,0,480,312);
  // textured walkable arena, clear of perspective ambiguity.
  if(!window.BridgeArt?.floor(c,isDungeon(s.zone))&&arenaTilesReady&&terrainArt.naturalWidth){let iw=terrainArt.naturalWidth/3,ih=terrainArt.naturalHeight/3;for(let y=45;y<312;y+=52)for(let x=0;x<480;x+=52){let col=isDungeon(s.zone)?0:0,row=isDungeon(s.zone)?1:0;c.drawImage(terrainArt,col*iw+4,row*ih+4,iw-8,ih-8,x,y,52,52)}}
@@ -237,16 +422,17 @@ function drawArena(b,t){ctx.setTransform(cv.width/480,0,0,cv.height/312,0,0);let
  for(let o of b.obstacles){ring(c,o.x,o.y+8,o.r+4,9,'#131b2299',true);c.fillStyle='#4a5459';c.beginPath();c.moveTo(o.x-o.r,o.y+8);c.lineTo(o.x-o.r*.7,o.y-12);c.lineTo(o.x+5,o.y-19);c.lineTo(o.x+o.r,o.y-7);c.lineTo(o.x+o.r,o.y+8);c.fill();c.strokeStyle='#8b9695';c.stroke()}
  if(b.enemyAct?.type==='wind'){let a=b.enemyAct,p=a.targetPos,progress=clamp((b.t-a.start)/(a.end-a.start),0,1);ring(c,p.x,p.y,a.radius,a.radius,'#d64c3e36',true);ring(c,p.x,p.y,a.radius,a.radius,'#ff765c');ring(c,p.x,p.y,a.radius*progress,a.radius*progress,'#ffad78');textPixel(c,a.label,p.x,p.y+a.radius+10,'#ffd0ad',9)}
  let w=wp();ring(c,b.h.x,b.h.y,w.range,w.range,'#e7cb86a0');if(b.charging)ring(c,b.h.x,b.h.y,16+Math.sin(t/85)*3,16,'#f4d998',true);
- let list=[{p:b.h,draw:()=>{ring(c,b.h.x,b.h.y+6,17,6,'#15222baa',true);person(c,b.h,'hero',b.face,b.hurt>b.t?'brightness(1.6)':null,1.16)}},{p:b.e,draw:()=>{ring(c,b.e.x,b.e.y+6,b.enemy.kind==='brute'?36:22,8,'#121920bb',true);enemyArt(b)}}];for(let m of b.members)list.push({p:m,draw:()=>{person(c,m,'party',unit(m,b.e),null,.85);textPixel(c,PARTY[m.id].name,m.x,m.y+12,'#e2e6c9',8);if(m.swing>b.t)ring(c,m.x,m.y,24,18,'#b7e0e3')}});if(b.escort)list.push({p:b.scout,draw:()=>{person(c,b.scout,'party',{x:0,y:1},null,.8);textPixel(c,'SCOUT',b.scout.x,b.scout.y+12,'#a4ded6',8)}});list.sort((a,b)=>a.p.y-b.p.y).forEach(a=>a.draw());
+ let list=[{p:b.h,draw:()=>{ring(c,b.h.x,b.h.y+6,17,6,'#15222baa',true);radiantFX(c,b,b.h.x,b.h.y,t,.75);activePerson(c,b,b.h,b.face,t,1.16);radiantSpear(c,b,b.h.x,b.h.y,t);if(fighterId(b)!=='kaladin')textPixel(c,fighterName(),b.h.x,b.h.y+15,'#a7eee9',9)}},{p:b.e,draw:()=>{ring(c,b.e.x,b.e.y+6,b.enemy.kind==='brute'?36:22,8,'#121920bb',true);enemyArt(b)}}];for(let m of b.members)list.push({p:m,draw:()=>{person(c,m,'party',unit(m,b.e),null,.85);textPixel(c,PARTY[m.id].name,m.x,m.y+12,'#e2e6c9',8);if(m.swing>b.t)ring(c,m.x,m.y,24,18,'#b7e0e3')}});if(b.escort)list.push({p:b.scout,draw:()=>{person(c,b.scout,'party',{x:0,y:1},null,.8);textPixel(c,'SCOUT',b.scout.x,b.scout.y+12,'#a4ded6',8)}});list.sort((a,b)=>a.p.y-b.p.y).forEach(a=>a.draw());
+ for(let m of b.remnants||[]){c.save();c.globalAlpha=clamp((m.until-b.t)/.9,0,1)*.65;person(c,m.p,m.id==='kaladin'?'hero':'party',b.face,m.tint==='none'?null:m.tint,1.1);c.restore();ring(c,m.p.x,m.p.y,25,20,'#9ce8dc');textPixel(c,m.label,m.p.x,m.p.y-38,'#a5eee4',8)}
  if(b.crewShieldUntil>b.t){for(let m of b.members)ring(c,m.x,m.y-12,27,32,'#a8efe5');ring(c,b.h.x,b.h.y-13,40,37,'#a8efe5')}
  if(b.guard||b.parryUntil>b.t||b.protectiveCharges>0)ring(c,b.h.x,b.h.y-13,26,34,b.parryUntil>b.t?'#b8ecff':'#f0d69c');
  if(b.attack){let a=b.attack,z=clamp((b.t-a.start)/(a.end-a.start),0,1),ang=Math.atan2(a.aim.y,a.aim.x);c.save();c.translate(b.h.x,b.h.y-10);c.rotate(ang);c.strokeStyle=a.special?.id==='shard'?'#b2efff':a.charged?'#ffdc94':'#ecf2e4';c.lineWidth=a.special?5:3;c.shadowBlur=8;c.shadowColor=c.strokeStyle;if(a.w.projectile){c.beginPath();c.arc(4,0,16,-1.4,1.4);c.stroke()}else if(a.w.arc<.9){c.beginPath();c.moveTo(7,0);c.lineTo(a.w.range*Math.sin(Math.PI*z)+12,0);c.stroke()}else{c.beginPath();c.arc(0,0,a.w.range*.82,-a.w.arc/2+z*.8,a.w.arc/2+z*.8);c.stroke()}c.restore()}
- for(let bolt of b.bolts){c.strokeStyle='#efcca0';c.lineWidth=2;c.beginPath();c.moveTo(bolt.p.x,bolt.p.y);c.lineTo(bolt.p.x-bolt.dir.x*15,bolt.p.y-bolt.dir.y*15);c.stroke()}
- if(s.syl&&!s.sylForm)drawSyl(c,b.h.x-22,b.h.y-32,t,.9);
+ for(let bolt of b.bolts){if(drawMagicBolt(c,bolt))continue;c.strokeStyle='#efcca0';c.lineWidth=2;c.beginPath();c.moveTo(bolt.p.x,bolt.p.y);c.lineTo(bolt.p.x-bolt.dir.x*15,bolt.p.y-bolt.dir.y*15);c.stroke()}
+ if(fighterId(b)==='kaladin'&&s.syl&&!s.sylForm)drawSyl(c,b.h.x-22,b.h.y-32,t,.9);
  battleOverlay(b,t,c);
 }
 function battleOverlay(b,t,c){
- c.fillStyle='#101e2de8';c.fillRect(8,8,205,48);c.fillRect(267,8,205,48);textPixel(c,'KALADIN',110,20,'#e4e1d1',10);textPixel(c,b.enemy.name.toUpperCase().slice(0,26),369,20,'#f0dfc3',10);canvasBar(15,26,190,7,s.hp,stats().hp,'#70b698','HP '+s.hp+'/'+stats().hp);canvasBar(275,26,189,7,b.hp,b.enemy.hp,'#d46966','HP '+b.hp+'/'+b.enemy.hp);textPixel(c,'SL '+s.mp+'  ·  '+stances[b.stance].name.toUpperCase(),110,52,'#bde6fa',8);textPixel(c,b.armor?'ARMOUR '+b.armor+' · PHASE '+b.phase:'PHASE '+b.phase,369,52,'#e6cfaa',8);
+ c.fillStyle='#101e2de8';c.fillRect(8,8,205,48);c.fillRect(267,8,205,48);textPixel(c,fighterName().toUpperCase(),110,20,'#e4e1d1',10);textPixel(c,b.enemy.name.toUpperCase().slice(0,26),369,20,'#f0dfc3',10);canvasBar(15,26,190,7,fighterHP(b),fighterStats(b).hp,'#70b698','HP '+fighterHP(b)+'/'+fighterStats(b).hp);canvasBar(275,26,189,7,b.hp,b.enemy.hp,'#d46966','HP '+b.hp+'/'+b.enemy.hp);textPixel(c,(radiant(b)?'RADIANT '+Math.ceil(b.radiantUntil-b.t)+'s':fighterId(b)==='kaladin'?'SL '+s.mp:ITEMS[combatWeaponId()]?.name)+'  ·  '+stances[b.stance].name.toUpperCase(),110,52,'#bde6fa',8);textPixel(c,b.boss?'P'+b.phase+' · '+bossPhases[b.phase-1].name+(b.armor?' · ARM '+b.armor:''):b.armor?'ARMOUR '+b.armor:enemyProfile(b).name.toUpperCase(),369,52,'#e6cfaa',8);
  b.floats=b.floats.filter(f=>t-f.start<1000);for(let f of b.floats){let p=f.side==='hero'?b.h:f.side==='scout'?b.scout:b.e,age=(t-f.start)/1000;textPixel(c,f.text,p.x,p.y-(b.duel?125:43)-age*24,f.color,12)}
  if(b.done){c.fillStyle='#091522a8';c.fillRect(0,0,480,312);textPixel(c,b.result==='win'?'VICTORY':b.result==='loss'?'PASSED OUT':'RETREATED',240,158,'#f1d597',24)}
 }
@@ -275,12 +461,13 @@ function drawDuel(b,t){
  const air=airHeight(b),crouch=b.crouching&&!b.jump,hBob=Math.abs(b.hVelocity)>5?Math.sin(t/80)*2:Math.sin(t/350)*.6,eBob=Math.abs(b.eVelocity)>5?Math.sin(t/85)*2:Math.sin(t/370)*.8;
  const hX=b.h.x+(b.hurt>b.t?-5:0),eX=b.e.x+(b.eHurt>b.t?5:0),hY=y-air+hBob,eY=y-enemyAir(b)+eBob;
  ring(c,hX,y+2,31,7,'#0e151cb0',true);ring(c,eX,y+2,b.enemy.kind==='brute'?47:32,8,'#0e151cb0',true);
- const heroSpear=ITEMS[s.equip.weapon]?.shape==='spear',heroOptions={flash:b.hurt>b.t,tilt:.08*hMotion+clamp(b.hVelocity/1000,-.07,.07)+(b.attack?.move==='dive'?.11:0),squash:crouch?.66:b.guard?.94:1,tint:s.sylForm?'brightness(1.13) saturate(.9)':''};
+ radiantFX(c,b,hX,hY,t,1.6);const heroSpear=ITEMS[s.equip.weapon]?.shape==='spear',heroOptions={flash:b.hurt>b.t,tilt:.08*hMotion+clamp(b.hVelocity/1000,-.07,.07)+(b.attack?.move==='dive'?.11:0),squash:crouch?.66:b.guard?.94:1,tint:radiant(b)?'brightness(1.35) saturate(1.2)':s.sylForm?'brightness(1.13) saturate(.9)':''};
  if(!heroSpear||!window.BridgeArt?.fighter(c,'hero',hX,hY,138,135,heroOptions)){c.save();c.translate(hX,hY);if(crouch)c.scale(1,.66);sprite(c,0,0,'hero',1,1.95,b.guard?'guard':b.attack?'attack':Math.abs(b.hVelocity)>5||b.jump?'run':'idle',b.attack?hMotion:t/600,b.hurt>b.t);c.restore()}
+ radiantSpear(c,b,hX,hY,t,true);
  const kind=b.guild?(b.enemy.className==='warden'?'hero':b.enemy.className==='arcanist'?'wraith':'bandit'):b.enemy.kind;
  const tint=b.enemy.plate?'hue-rotate(95deg) saturate(.65)':b.enemy.shard?'hue-rotate(200deg)':b.guild?'hue-rotate(130deg) saturate(.65)':b.enemy.tint||'';
  const enOptions={flip:kind==='hero',flash:b.eHurt>b.t,tilt:eMotion+clamp(b.eVelocity/1000,-.06,.06),tint,squash:b.enemyAct?.type==='wind'&&b.enemyAct.height==='low'?.72:b.eGuardUntil>b.t?.95:1};
- if(!window.BridgeArt?.fighter(c,kind,eX,eY,b.enemy.kind==='brute'?180:138,b.enemy.kind==='brute'?153:135,enOptions))sprite(c,eX,eY,b.enemy.kind,-1,b.enemy.kind==='brute'?2:1.95,b.enemyAct?.type==='wind'?'attack':Math.abs(b.eVelocity)>5?'run':'idle',t/600,b.eHurt>b.t);
+ if(b.dummy)drawPracticeDummy(c,eX,eY,3.3,b.eHurt>b.t);else if(!window.BridgeArt?.fighter(c,kind,eX,eY,b.enemy.kind==='brute'?180:138,b.enemy.kind==='brute'?153:135,enOptions))sprite(c,eX,eY,b.enemy.kind,-1,b.enemy.kind==='brute'?2:1.95,b.enemyAct?.type==='wind'?'attack':Math.abs(b.eVelocity)>5?'run':'idle',t/600,b.eHurt>b.t);
  if(s.syl&&!s.sylForm)drawSyl(c,b.h.x-26,y-113,t,1.05);
  if(b.charging){ring(c,b.h.x,y-56,31+Math.sin(t/85)*3,55,'#f4d998');textPixel(c,'CHARGING',b.h.x,y-144,'#ffe4a4',9)}
  if(b.guard||b.parryUntil>b.t||b.protectiveCharges>0)ring(c,b.h.x,hY-(crouch?40:59),38,crouch?42:60,b.parryUntil>b.t?'#b8ecff':'#f0d69c');
@@ -291,14 +478,14 @@ function drawDuel(b,t){
   else if(a.w.arc<.9){c.beginPath();c.moveTo(b.h.x+13,hY-(crouch?28:58));c.lineTo(Math.min(480,b.h.x+a.w.range*power+12),hY-(crouch?28:62)+(a.move==='dive'?air*.65:0));c.stroke()}
   else{c.beginPath();c.ellipse(b.h.x+20,hY-(crouch?25:58),a.w.range*.82,38,-.4,-a.w.arc/2+z*.75,a.w.arc/2+z*.75);c.stroke()}c.restore();
  }
- for(const bolt of b.bolts){c.strokeStyle='#f6d7af';c.lineWidth=2;c.beginPath();c.moveTo(bolt.p.x,y-60);c.lineTo(bolt.p.x-bolt.dir.x*17,y-60);c.stroke()}
+ for(const bolt of b.bolts){if(drawMagicBolt(c,bolt,true,y))continue;c.strokeStyle='#f6d7af';c.lineWidth=2;c.beginPath();c.moveTo(bolt.p.x,y-60);c.lineTo(bolt.p.x-bolt.dir.x*17,y-60);c.stroke()}
  if(b.enemyImpact?.until>b.t){
   const a=b.enemyImpact,alpha=(a.until-b.t)/.24; c.save();c.globalAlpha=alpha;c.strokeStyle='#ffae87';c.lineWidth=3;c.beginPath();
-  if(b.enemy.ranged){c.moveTo(b.e.x,y-60);c.lineTo(a.targetPos.x,y-60)}else{c.ellipse(a.targetPos.x,y-51,27,41,.35,Math.PI*.8,Math.PI*2)}c.stroke();c.restore();
+  if(['arrow','volley','bolt'].includes(a.move)){c.strokeStyle=a.move==='bolt'?'#a9edff':'#ffda9d';c.moveTo(b.e.x,y-60);c.lineTo(a.targetPos.x,y-60)}else{c.ellipse(a.targetPos.x,y-51,27,41,.35,Math.PI*.8,Math.PI*2)}c.stroke();c.restore();
  }
  battleOverlay(b,t,c);
 }
-drawBattle=function(t){if(!battle)return;if(!battle.realtime){initArena(battle);renderBattleControls()}simulate(t);if(!battle)return;try{if(battle.duel)drawDuel(battle,t);else drawArena(battle,t)}catch(err){if(!battle.artFailed){battle.artFailed=true;console.warn('Arena artwork fallback',err)}let b=battle,c=ctx;c.setTransform(cv.width/480,0,0,cv.height/312,0,0);c.fillStyle='#20354a';c.fillRect(0,0,480,312);if(b.duel){c.strokeStyle='#e7cb86';c.beginPath();c.moveTo(b.h.x,b.h.y+18);c.lineTo(Math.min(445,b.h.x+wp().range),b.h.y+18);c.stroke()}else ring(c,b.h.x,b.h.y,wp().range,wp().range,'#e7cb86');ring(c,b.h.x,b.h.y,12,12,'#88ccff',true);ring(c,b.e.x,b.e.y,16,16,'#e99a80',true);if(b.enemyAct?.type==='wind'){let a=b.enemyAct;ring(c,a.targetPos.x,a.targetPos.y,a.radius,a.radius,'#ff765c')}textPixel(c,'Kaladin '+s.hp+'/'+stats().hp,110,25,'#fff',12);textPixel(c,b.enemy.name+' '+b.hp+'/'+b.enemy.hp,360,25,'#fff',12)}};
+drawBattle=function(t){if(!battle)return;if(!battle.realtime){initArena(battle);renderBattleControls()}simulate(t);if(!battle)return;try{if(battle.duel)drawDuel(battle,t);else drawArena(battle,t)}catch(err){if(!battle.artFailed){battle.artFailed=true;console.warn('Arena artwork fallback',err)}let b=battle,c=ctx;c.setTransform(cv.width/480,0,0,cv.height/312,0,0);c.fillStyle='#20354a';c.fillRect(0,0,480,312);if(b.duel){c.strokeStyle='#e7cb86';c.beginPath();c.moveTo(b.h.x,b.h.y+18);c.lineTo(Math.min(445,b.h.x+wp().range),b.h.y+18);c.stroke()}else ring(c,b.h.x,b.h.y,wp().range,wp().range,'#e7cb86');ring(c,b.h.x,b.h.y,12,12,'#88ccff',true);ring(c,b.e.x,b.e.y,16,16,'#e99a80',true);if(b.enemyAct?.type==='wind'){let a=b.enemyAct;ring(c,a.targetPos.x,a.targetPos.y,a.radius,a.radius,'#ff765c')}textPixel(c,fighterName()+' '+fighterHP(b)+'/'+fighterStats(b).hp,110,25,'#fff',12);textPixel(c,b.enemy.name+' '+b.hp+'/'+b.enemy.hp,360,25,'#fff',12)}};
 /* The Unbroken: training, a missing crew, two trial guardians and a three-floor descent. */
 const chDefaults={trained:false,trialA:false,trialB:false,mercy:null,aid:null,alignment:0};
 function ensure(){Object.assign(s.chapter1,{...chDefaults,...s.chapter1});s.explored??={};s.bridges??={};s.combatLessons??=0;if(s.syl){s.chapter1.trained=true;s.chapter1.trialA=true;s.chapter1.trialB=true}}
@@ -313,7 +500,7 @@ newEnemy('archer',{name:'Supply-road bowman',hp:49,str:9,dex:16,atk:12,def:1,gol
 newEnemy('hunter',{name:'Chasm hunter',hp:68,str:13,dex:19,atk:14,def:2,gold:25,xp:38,kind:'wolf',tint:'sepia(.45) saturate(1.4)',desc:'A swift predator that rushes the player.'});
 newEnemy('warden',{name:'Ruined hall warden',hp:92,str:19,dex:9,atk:15,def:6,gold:39,xp:50,kind:'wraith',tint:'hue-rotate(65deg) saturate(.5)',desc:'A heavy defensive fighter guarding ancient ruins.'});
 Object.assign(ENEMY_LEVELS,{archer:{base:2,offset:0,cap:9},hunter:{base:3,offset:1,cap:10},warden:{base:4,offset:2,cap:12},plate:{base:6,offset:3,cap:16},shardfoe:{base:7,offset:4,cap:17},scout:{base:1,offset:0,cap:5},carapace:{base:3,offset:1,cap:10}});
-const oldEnemy=enemyForEntity;enemyForEntity=function(e){if(e.practice)return {name:'Training partner',level:1,hp:46,str:8,dex:9,atk:5,def:1,gold:0,xp:0,kind:'bandit',desc:'Practice opponent',threat:'Practice'};if(e.storyBoss){let en=oldEnemy(e);return {...en,name:'Ancient Chasm Stalker',hp:Math.max(135,en.hp+38),atk:en.atk+2,def:6,desc:'Three phases: break its carapace, evade crushing blows, protect the crew.'}}return oldEnemy(e)};
+const oldEnemy=enemyForEntity;enemyForEntity=function(e){if(e.dummy)return {name:e.dummy==='boss'?'Boss practice dummy':'Training dummy',hp:e.dummy==='target'?180:e.dummy==='tag'?200:180+Math.max(0,s.level-1)*12,str:7,dex:8,atk:e.dummy==='boss'?7:0,def:2,gold:0,xp:0,kind:'bandit',level:s.level,desc:'Safe training apparatus',threat:'Practice'};if(e.practice)return {name:'Training partner',level:1,hp:46,str:8,dex:9,atk:5,def:1,gold:0,xp:0,kind:'bandit',desc:'Practice opponent',threat:'Practice'};if(e.storyBoss){let en=oldEnemy(e);return {...en,name:'Ancient Chasm Stalker',hp:Math.max(135,en.hp+38),atk:en.atk+2,def:6,desc:'Three phases: break its carapace, evade crushing blows, protect the crew.'}}let en=oldEnemy(e),profile=enemyProfile({entity:e,enemy:en});return {...en,desc:en.desc+' Combat style: '+profile.name+'. '+profile.hint}};
 const originalEnemies=moveEnemies;moveEnemies=function(){let z=zone();let kept=z.entities; // only elite or explicitly roaming enemies chase
  try{originalEnemies()}finally{z.entities=kept}};
 for(let id of Object.keys(REGION_INFO).concat('road')){
@@ -368,12 +555,13 @@ closeModal=function(){audio.cancelVoice();clean();oldClose()};
 $('#modalClose').onclick=closeModal;
 openModal=function(html){audio.cancelVoice();clean();oldOpen(html);let p=$('#modalBody .story-cutscene p, #modalBody .syl-dialogue p');if(p&&p.id!=='bondLine'){let heading=$('#modalBody h2')?.textContent||'';say(p.textContent,/Syl/.test(heading)?'Syl':/Kaladin/.test(heading)?'Kaladin':'Narrator',p)}};
 chapterContact=function(e){if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued){s.chapter1.entered=true;return}oldContact(e)};
-contextData=function(e){let d=oldContext(e);if(!e)return d;if(e.type==='secret'&&!flag(e).open)return {name:'Stone wall',desc:'Ordinary weathered stone.',actions:[['Inspect','inspect']]};if(e.type==='bridgepost')return {name:e.name,desc:s.bridges[e.id]?'The crew bridge has been secured.':'A crossing point. Requires two active bridgemen to deploy.',actions:s.bridges[e.id]?[]:[['Deploy bridge','deploy']]};if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)d.actions.push(['Help survivor','survivor']);if(e.role==='mercy'&&!s.chapter1.mercy)d.actions.push(['Decide','mercy']);if(e.role==='guild'&&!s.chapter1.trained)d.actions.unshift(['Spear training','training']);return d};
+contextData=function(e){let d=oldContext(e);if(!e)return d;if(e.type==='dummy')return {name:'Bridge Four training dummy',desc:'A safe place to practise individual moves, party swaps and boss phases.',actions:[['Practice','dummy']]};if(e.type==='secret'&&!flag(e).open)return {name:'Stone wall',desc:'Ordinary weathered stone.',actions:[['Inspect','inspect']]};if(e.type==='bridgepost')return {name:e.name,desc:s.bridges[e.id]?'The crew bridge has been secured.':'A crossing point. Requires two active bridgemen to deploy.',actions:s.bridges[e.id]?[]:[['Deploy bridge','deploy']]};if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)d.actions.push(['Help survivor','survivor']);if(e.role==='mercy'&&!s.chapter1.mercy)d.actions.push(['Decide','mercy']);if(e.role==='guild'&&!s.chapter1.trained)d.actions.unshift(['Spear training','training']);return d};
 function storyChoice(kind){let cur=s.chapter1;let surv=kind==='survivor';openModal('<div class="eyebrow">CHAPTER I · A CHOICE</div><h2>'+(surv?'A man left behind':'The scavenger')+'</h2><p id="choiceSpeech">'+(surv?VOICE_LINES.survivor:VOICE_LINES.mercy)+'</p><div class="choice-stack">'+(surv?'<button data-decision="aid" '+(!s.bag.potion?'disabled':'')+'>Use a healing salve · save his strength</button><button data-decision="carry">Carry him to shelter · lose 15 HP (minimum 1)</button><button data-decision="leave">Leave him provisions and mark a safe route · 8 spheres</button>':'<button data-decision="spare">Spare him and recover the supplies · +1 salve</button><button data-decision="demand">Demand his spheres · +20 spheres</button>')+'</div><button id="deferChoice" class="quiet wide">Not now</button>');say($('#choiceSpeech').textContent,surv?'Survivor':'Scavenger',$('#choiceSpeech'));$('#deferChoice').onclick=closeModal;$$('[data-decision]').forEach(b=>b.onclick=()=>{let choice=b.dataset.decision;if(surv){if(choice==='aid'&&!takeItem('potion'))return;if(choice==='carry')s.hp=Math.max(1,s.hp-15);if(choice==='leave'){if(s.gold<8){toast('Not enough spheres.');return}s.gold-=8}cur.aid=choice;cur.rescued=true;cur.alignment+=choice==='leave'?1:2;log('Survivor safely sheltered: '+choice+'.')}else{cur.mercy=choice;cur.alignment+=choice==='spare'?2:-1;if(choice==='spare')addItem('potion');else s.gold+=20;log('Decision at the watchpost: '+choice+'.')}closeModal();renderAll();safeSave()})}
 choose=function(e,inspection=false){let previous=selected;oldChoose(e,inspection);if(!e||inspection)return;if(e.type==='npc'||e.type==='merchant'){if(previous!==e)say(npcSpeech(e),e.name,$('#context p'));if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)storyChoice('survivor');if(e.role==='mercy'&&!s.chapter1.mercy)storyChoice('mercy')}};
-actOn=function(act){let e=selected;if(!e||!near(e))return oldAct(act);if(act==='survivor'||act==='mercy'){storyChoice(act);return}if(act==='training'){training();return}if(act==='deploy'){if(s.activeParty.length<2){toast('Recruit two active bridgemen first.');return}if(s.bridges[e.id])return;s.bridges[e.id]=true;advanceClock(30,false);fx('door');notice('Bridge Four deployed the crossing.');log('Opened permanent crew bridge.');renderAll();return}if(act==='talk')say(npcSpeech(e),e.name,$('#context p'));oldAct(act)};
+actOn=function(act){let e=selected;if(!e||!near(e))return oldAct(act);if(act==='dummy'){dummyMenu();return}if(act==='survivor'||act==='mercy'){storyChoice(act);return}if(act==='training'){training();return}if(act==='deploy'){if(s.activeParty.length<2){toast('Recruit two active bridgemen first.');return}if(s.bridges[e.id])return;s.bridges[e.id]=true;advanceClock(30,false);fx('door');notice('Bridge Four deployed the crossing.');log('Opened permanent crew bridge.');renderAll();return}if(act==='talk')say(npcSpeech(e),e.name,$('#context p'));oldAct(act)};
 function training(){if(battle||s.chapter1.trained)return;let hp=s.hp,mp=s.mp;let e={type:'enemy',id:'training-drill',enemy:'bandit',practice:true,random:true,name:'Training partner'};s.arenaSnapshot={hp,mp};s.hp=stats().hp;startBattle(e);if(battle){battle.practiceHP=hp;battle.practiceMP=mp;}}
-const oldContinue=$('#continueBattle').onclick;$('#continueBattle').onclick=()=>{if(battle?.practice&&battle.done){battle=null;clean();renderAll();return}oldContinue()};
+entity(world.town,'bridge-four-dummy','dummy',20,15,{name:'Training dummy'});label(world.town,19.6,13.8,'PRACTICE YARD');
+const oldContinue=$('#continueBattle').onclick;$('#continueBattle').onclick=()=>{if((battle?.practice||battle?.dummy)&&battle.done){battle=null;clean();renderAll();return}oldContinue()};
 const oldObjective=chapterObjective;chapterObjective=function(){let c=s.chapter1;if(s.syl)return oldObjective();if(!c.briefed)return 'Speak to Gaz near the eastern camp road.';if(!c.trained)return 'Visit the Training Hall and complete the spear drill.';if(!c.entered)return 'Head east to Bridge Approach; take the Watchpost Descent at the southern spur.';if(!c.rescued)return 'Find the wounded bridgeman and decide how to help him.';if(!c.trialA)return 'Defeat the Gallery sentry and locate the lower stair (southeast).';if(!c.trialB)return 'Explore the sunken galleries and defeat the Carapace guardian.';return 'Take the guardian stairs and defeat the Ancient Chasm Stalker.'};
 const oldSetZone=setZone;setZone=function(id,xy){ensure();s.encounterTarget=rand(10,18);oldSetZone(id,xy);reveal();if(!s.syl&&id==='watchpost'&&!s.chapter1.glimpse1){s.chapter1.glimpse1=true;log('A tiny blue-white light vanishes around the corner.');notice('A strange blue-white light is watching you…');}if(!s.syl&&id==='watchpost2'&&!s.chapter1.glimpse2){s.chapter1.glimpse2=true;log('A curious spren circles your spear, then flees into the darkness.');notice('A curious spren follows your steps.');}};
 const prevTravel=travelAllowed;travelAllowed=function(e){if(e.target==='watchpost'&&!s.syl&&!s.chapter1.trained){notice('Complete spear training at the Training Hall first.');return false}return prevTravel(e)};

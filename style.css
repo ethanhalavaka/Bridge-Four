@@ -327,3 +327,22 @@ button.story-locked{border-color:#bd6865!important;color:#f3b7b1!important;backg
 /* V10.3 timed combat specials */
 .combo-sequence{display:flex;gap:10px;justify-content:center;margin:12px 0}.combo-sequence span{display:grid;place-items:center;min-width:54px;height:54px;border:1px solid #aa9166;background:#223a4e;border-radius:7px;color:#f4deab;font-size:26px;font-weight:800}.combo-sequence .complete{background:#265b58;border-color:#7ee5cc;color:#c6fff3}.combo-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.combo-keys button{min-height:48px;font-weight:700;font-size:20px}.special-ready{border-color:#8debd4!important;background:#245b56!important;color:#d1fff3!important}#comboTimer{width:100%;accent-color:#e4be75}#comboTime{text-align:center;color:#f4deab;font-variant-numeric:tabular-nums}
 .voice-cast-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px 7px;align-items:center;margin:9px 0}.voice-cast-row label{grid-column:1/-1;font-size:13px;color:#e7d3aa;font-weight:700}.voice-cast-row select{width:100%;min-width:0;min-height:42px;background:#1c3042;color:#f4e6c9;border:1px solid #6b8090;border-radius:5px;padding:6px;font-size:13px}.voice-cast-row button{min-height:42px;padding:7px}.voice-cast-row button.speaking{border-color:#8bdefa;color:#8bdefa}
+
+/* V10.4 – higher-resolution item art and distinct rarity frames. */
+.item-pixel.item-art{width:56px;height:56px;max-width:100%;aspect-ratio:1;image-rendering:auto;object-fit:contain;display:block;border:1px solid var(--item-edge,#526774);border-radius:7px;background:radial-gradient(ellipse at 55% 44%,var(--item-aura,#283f54),#0b1928 78%);box-shadow:inset 0 0 0 2px #0b152b55;flex-shrink:0}
+.item-art--common{--item-edge:#74828a;--item-aura:#35434d}
+.item-art--uncommon{--item-edge:#659a7a;--item-aura:#294f46}
+.item-art--rare{--item-edge:#5b9bd0;--item-aura:#294c71}
+.item-art--epic{--item-edge:#aa76ca;--item-aura:#49305e}
+.item-art--legendary{--item-edge:#d1a255;--item-aura:#644b34}
+.item-art--empty{--item-edge:#586373;--item-aura:#25374a;border-style:dashed!important}
+.item-icon:has(.item-art){width:58px;height:58px;background:none!important;border:0!important;flex:0 0 58px}
+.item-row{gap:9px}
+.item-info{min-width:0;overflow-wrap:anywhere}
+.equipment-panel .slot{min-height:106px;gap:5px;padding:6px 3px}
+.slot .item-pixel.item-art{width:66px;height:66px}
+.reward-item .item-pixel.item-art{width:46px;height:46px}
+.reward-item{gap:7px;min-height:51px;padding:4px 8px 4px 4px}
+@media (max-width:430px){.item-pixel.item-art{width:50px;height:50px}.item-icon:has(.item-art){width:52px;height:52px;flex-basis:52px}.slot .item-pixel.item-art{width:60px;height:60px}.equipment-panel .slot{min-height:100px}.item-row{gap:7px}.reward-item .item-pixel.item-art{width:42px;height:42px}}
+/* V10.5 tag team controls. */
+.tag-list{display:grid;gap:7px}.tag-choice{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:10px 12px;background:#142b40;border:1px solid #637b8a;min-height:66px}.tag-choice strong{color:#f3e1bb;font-size:14px}.tag-choice small{color:#b8cfdd;font-size:12px}.tag-choice.selected{border-color:#9be8d5;background:#24504f}.tag-choice:disabled{opacity:.55}.tag-choice:hover:not(:disabled){border-color:#d9bd80}
