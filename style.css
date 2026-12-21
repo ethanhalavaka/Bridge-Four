@@ -304,3 +304,23 @@ button.story-locked{border-color:#bd6865!important;color:#f3b7b1!important;backg
 @media (max-width:430px){.tab{padding:8px 8px;font-size:11px}.topbar{gap:2px}.gold{font-size:10px}.handheld-pad{left:1%;--pad-key:41px}.ab-pad>div{left:64%}.ab-pad>div:last-child{left:89%}.ab-pad button{width:58px;height:58px}.handheld-body{height:142px}.in-battle .chapter-objective{display:none}.in-battle .log{display:none}.in-battle .game-layout{gap:5px}.in-battle #status{display:none}.scene-notice{top:18%;font-size:10px}}
 @media (min-width:651px) and (pointer:coarse){.handheld-body{height:174px;max-width:850px}.handheld-pad{--pad-key:52px;left:5%}.ab-pad>div{left:69%;top:36px}.ab-pad>div:last-child{left:91%;top:20px}.ab-pad button{width:73px;height:73px}.shell{padding-bottom:205px}.game-layout{grid-template-columns:minmax(0,1fr) 230px;gap:10px}.game-layout aside{display:flex;padding-top:35px}.modal{padding-bottom:210px}.modal-content{max-height:calc(100dvh - 230px)}.front-screen{padding-bottom:210px}.center-pad{left:51%}}
 @media (orientation:landscape) and (pointer:coarse) and (max-height:650px){.handheld{left:0;right:auto;top:auto;width:100%;background:#132438e8;padding:4px 8px}.handheld-body{height:111px;max-width:550px}.handheld-pad{--pad-key:33px}.ab-pad button{width:48px;height:48px}.ab-pad>div{top:13px}.ab-pad>div:last-child{top:3px}.center-pad{bottom:0}.shell{padding-bottom:135px}.game-layout{grid-template-columns:minmax(0,1fr) 180px}.modal{padding-bottom:135px}.modal-content{max-height:calc(100dvh - 151px)}.game-screen{max-width:72vh;margin:auto}}
+/* V10.1 — explicit combat commands are available independently of the handheld buttons. */
+.arena-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.arena-buttons button{min-height:42px;padding:6px 4px;font-size:12px;font-weight:700;white-space:nowrap;touch-action:manipulation}
+.arena-hint{margin:0;color:#a8bed0;font-size:10px}
+#party .companions{max-width:900px;margin:0 auto}
+.in-battle #scene{touch-action:none}
+@media (pointer:coarse), (max-width:650px){
+ .in-battle .arena-buttons{display:grid;position:fixed;z-index:9;left:0;right:0;bottom:calc(188px + env(safe-area-inset-bottom));padding:6px 9px;background:#14283b;border-top:1px solid #846d49;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .in-battle .arena-buttons button{min-height:37px;font-size:11px}
+ .in-battle .shell{padding-bottom:calc(290px + env(safe-area-inset-bottom))}
+ .in-battle .arena-hint{display:none}
+ .in-battle .game-layout aside,.in-battle .chapter-objective{display:none!important}
+ .in-battle .location{margin-bottom:4px}
+ .in-battle .game-screen #scene{max-height:calc(100dvh - 390px);min-height:145px;object-fit:contain}
+ .in-battle .topbar{margin-bottom:6px}
+}
+@media (max-width:430px){.in-battle .arena-buttons{bottom:calc(180px + env(safe-area-inset-bottom))}}
+@media (min-width:651px) and (pointer:coarse){.in-battle .arena-buttons{bottom:calc(212px + env(safe-area-inset-bottom));grid-template-columns:repeat(6,minmax(0,1fr))}.in-battle .game-layout{grid-template-columns:1fr}.in-battle .game-screen #scene{max-height:calc(100dvh - 365px)}}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:650px){.in-battle .arena-buttons{bottom:calc(142px + env(safe-area-inset-bottom));grid-template-columns:repeat(6,minmax(0,1fr))}.in-battle .game-screen #scene{max-height:150px}.in-battle .shell{padding-bottom:182px}.in-battle .arena-buttons button{min-height:35px}}
+@media (pointer:coarse), (max-width:650px){.in-battle .game-screen #scene{width:100%;height:auto;max-height:none;min-height:0;object-fit:fill}}

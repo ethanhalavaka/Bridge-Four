@@ -238,7 +238,7 @@ function setTab(t){
  const from=currentTab;menuIndex=0;moveToken++;moving=false;clearInterval(walkHold);walkHold=null;
  currentTab=t;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
  // Explicitly expose only the selected pane, even when a skill node has keyboard focus.
- for(const id of ['world','inventory','skills','party','journal'])$('#'+id).hidden=id!==t;
+ for(const id of ['world','inventory','skills','party','journal']){const pane=$('#'+id);if(pane)pane.hidden=id!==t;}
  if(t==='party')renderRoster();if(t==='inventory')renderInventory();if(t==='journal')renderJournal();if(t==='skills')renderSkills();
  if(t==='world'&&from!=='world'&&gameMode==='play'){
   selected=null;padIndex=0;renderAll();
@@ -397,7 +397,7 @@ function enemyForEntity(e){
  let en=scaledEnemy(e.enemy);if(e.variant)en.name=e.variant;if(e.boss){en.hp+=25;en.atk+=2;en.threat='Boss'}return en
 }
 function startBattle(e){
- if(battle||!live(e))return;if(e.escortBoss&&(!s.chapter2.rescue||!s.chapter2.trained)){notice('Help the wounded scout before challenging the commander.');return}if(e.storyBoss&&!s.syl&&!s.chapter1.rescued){toast('Find the wounded bridgeman before entering the lair.');return}moveToken++;moving=false;clearInterval(walkHold);selected=null;padIndex=0;let en=enemyForEntity(e);s.encounterSteps=0;battle={entity:e,random:!!e.random,enemy:en,hp:en.hp,index:0,sequence:turnPattern(stats(),en),busy:false,done:false,guard:false,enemyGuard:false,anim:null,floats:[],result:null};if(e.escortBoss)Object.assign(battle,{escort:true,escortHP:s.chapter2.escortHP,escortMax:60,escortThreat:false,escortReady:false,intercept:false,escortTurns:0,crewGuarded:false,crewAided:false});log(en.name+' engaged you!');setTab('world');renderAll();notice(en.name+' approaches!');fx('encounter');if(!battle.realtime&&who()==='enemy')setTimeout(enemyTurn,550)
+ if(battle||!live(e))return;if(e.escortBoss&&(!s.chapter2.rescue||!s.chapter2.trained)){notice('Help the wounded scout before challenging the commander.');return}if(e.storyBoss&&!s.syl&&!s.chapter1.rescued){toast('Find the wounded bridgeman before entering the lair.');return}moveToken++;moving=false;clearInterval(walkHold);selected=null;padIndex=0;let en=enemyForEntity(e);s.encounterSteps=0;battle={entity:e,random:!!e.random,enemy:en,hp:en.hp,index:0,sequence:turnPattern(stats(),en),busy:false,done:false,guard:false,enemyGuard:false,anim:null,floats:[],result:null};if(e.escortBoss)Object.assign(battle,{escort:true,escortHP:s.chapter2.escortHP,escortMax:60,escortThreat:false,escortReady:false,intercept:false,escortTurns:0,crewGuarded:false,crewAided:false});log(en.name+' engaged you!');if(currentTab!=='world')setTab('world');else {const pane=$('#world');if(pane)pane.hidden=false}renderAll();notice(en.name+' approaches!');fx('encounter');if(!battle.realtime&&who()==='enemy')setTimeout(enemyTurn,550)
 }
 const who=()=>battle?.sequence[battle.index%battle.sequence.length];
 const SKILL_ATTACKS={slash:{skill:'power',name:'Power strike',icon:'✧',mp:6,kind:'slash',base:1.45,per:.2},cleave:{skill:'cleave',name:'Cleave',icon:'⚔',mp:8,kind:'slash',base:1.75,per:.25},spark:{skill:'spark',name:'Windburst',icon:'✦',mp:4,kind:'flame',base:1.15,per:.15},flame:{skill:'ember',name:'Lashing strike',icon:'✦',mp:10,kind:'flame',base:2,per:.15},inferno:{skill:'inferno',name:'Full Lashing',icon:'✷',mp:12,kind:'flame',base:2.35,per:.22},twin:{skill:'twin',name:'Twin strike',icon:'⚔',mp:6,kind:'slash',base:1.35,per:.22},assassinate:{skill:'assassinate',name:'Assassinate',icon:'✷',mp:10,kind:'slash',base:2.15,per:.28}};
@@ -554,7 +554,7 @@ function drawPaperdoll(){let c=$('#paperdoll').getContext('2d');c.clearRect(0,0,
  poly(c,[[49,71],[95,71],[111,91],[97,132],[47,132],[33,91]],dark);r(c,51,74,42,55,armor);r(c,39,78,16,21,edge);r(c,89,78,16,21,edge);r(c,34,98,15,39,armor);r(c,95,98,15,39,armor);r(c,36,132,12,13,skin);r(c,96,132,12,13,skin);r(c,55,79,34,4,edge);r(c,69,78,6,39,edge);r(c,51,120,42,10,'#493927');r(c,68,121,9,8,'#d9b867');r(c,50,131,20,56,'#4d594a');r(c,74,131,20,56,'#4d594a');r(c,51,159,18,13,armor);r(c,75,159,18,13,armor);let boot=s.equip.feet==='swift'?'#8fb9a3':'#654b35';r(c,48,174,22,25,boot);r(c,74,174,22,25,boot);r(c,43,191,27,8,boot);r(c,74,191,27,8,boot)}
 
 function drawPortrait(){let p=$("#portrait").getContext("2d");p.clearRect(0,0,60,60);r(p,0,0,60,60,"#212c22");sprite(p,28,87,"hero",1,1.15,"idle",0)}
-function frame(time){if(gameMode==='play'&&currentTab==='world'){if(battle)drawBattle(time);else drawMap(time)}requestAnimationFrame(frame)}
+function frame(time){requestAnimationFrame(frame);if(gameMode==='play'&&currentTab==='world'){try{if(battle)drawBattle(time);else drawMap(time)}catch(err){if(!frame.lastError||String(frame.lastError)!==String(err)){console.error('Game frame:',err);frame.lastError=err}}}}
 const CLASSES={warden:{name:'Spearman',desc:'A disciplined Alethi fighter. +3 Strength and +1 Defence.'},arcanist:{name:'Surgebinder',desc:'A Stormlight-focused fighting style. +12 Max SL and +1 Attack.'},ranger:{name:'Skirmisher',desc:'A swift, elusive fighter. +6 Dexterity.'}};
 const N=(id,name,icon,max,desc,req=[])=>({id,name,icon,max,desc,req});
 const TREE={

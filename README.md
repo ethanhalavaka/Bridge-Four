@@ -1,4 +1,4 @@
-# Bridge Four V10 — Precision Tactical Combat
+# Bridge Four V10.1 — Combat Repair
 
 An unofficial, original fan adventure with HD-2D-inspired art. This is a static HTML/JavaScript game; nothing runs on a server except ordinary GitHub Pages hosting.
 
@@ -8,6 +8,9 @@ An unofficial, original fan adventure with HD-2D-inspired art. This is a static 
 3. Include upgrade.js (new), the assets folder and **every file in assets/audio**. The game expects the directory structure in this ZIP.
 4. Commit, allow Pages to deploy, then refresh your current game URL. Use Safari or Chrome. A first tap is required to activate audio on mobile.
 5. Existing localStorage save slots use the same keys. Progress is stored on the same site URL/browser/device; it is not synchronized across devices. To view the redesigned Chapter I, choose an empty save slot and select New adventure. An existing completed Syl bond stays completed.
+
+## V10.1 repair
+The Party tab now has its required HTML panel, preventing a runtime error during battle setup. Six direct combat buttons remain visible above the controller on touch screens. Attack approaches the enemy if outside weapon reach; manual movement overrides the approach. Tap Charge, Dodge / parry, Guard, Tactics or Salve independently of A/B. Existing save slots remain compatible.
 
 ## Controls
 - Exploration: D-pad or arrows/WASD; A/Enter selects or interacts; B/Escape backs out. Walk past an open regional path to transition. Tap the map to walk toward a tile.
@@ -30,4 +33,4 @@ Chapter II, the crew rescue and oath, remains available once Syl is bonded. The 
 Eight original, locally rendered orchestral-style instrumental MP3 loops, fifteen action WAVs and 33 short synthetic spoken dialogue MP3s. Music changes by region and encounter. Recorded dialogue matches the visible lines and highlights the active speaker; remaining dialogue uses device speech synthesis when supported. No human actor recordings or character mouth/lip animations. All audio is adjustable under Settings; master mute stops all three channels. Apple browsers may need a tap after load or returning from background.
 
 ## Verification and limitations
-Game simulation tests exercised new-game progression, trial gating, dungeon pathfinding, bridge passability, Party navigation, live attack and stamina, tactical pause, retreat and save migration. Rendered canvas inspection was performed; a real iOS Safari device/full live browser was not available in the development environment. Weapon animation and audio balancing are an initial playable pass, and difficulty may need tuning with actual play.
+Tests using the real HTML structure and simulated pointer/click events exercised training victory without forced damage, direct attacks, A/B, held D-pad movement, guard, pause, retreat and Party navigation. Additional game simulation tests exercised new-game progression, trial gating, dungeon pathfinding, bridge passability, Party navigation, live attack and stamina, tactical pause, retreat and save migration. A real iOS Safari device/full live browser was not available in the development environment. Weapon animation and audio balancing are an initial playable pass, and difficulty may need tuning with actual play.
