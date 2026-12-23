@@ -1,4 +1,4 @@
-# Bridge Four V10.5 — Tag teams, boss phases & Radiant surge
+# Bridge Four V10.6 — Fluid duels, crew stories & the forge
 
 An unofficial, original fan adventure with HD-2D-inspired art. This is a static HTML/JavaScript game; nothing runs on a server except ordinary GitHub Pages hosting.
 
@@ -8,6 +8,41 @@ An unofficial, original fan adventure with HD-2D-inspired art. This is a static 
 3. Include upgrade.js, items.js, the assets folder and **every file in assets/audio**. The game expects the directory structure in this ZIP.
 4. Commit, allow Pages to deploy, then refresh your current game URL. Use Safari or Chrome. A first tap is required to activate audio on mobile.
 5. Existing localStorage save slots use the same keys. Progress is stored on the same site URL/browser/device; it is not synchronized across devices. To view the redesigned Chapter I, choose an empty save slot and select New adventure. An existing completed Syl bond stays completed.
+
+## V10.6 — Fluid movement, combat and progression
+
+This version supersedes V10.5 tag-team control. **Kaladin is always the player-controlled fighter.** All fights take place in the horizontal side-view lane, including crew encounters and escorts. The existing save keys remain unchanged. The older sections below are historical version notes; V10.6 rules take precedence.
+
+### Navigation and responsive combat
+- The logical grid remains for collision, hidden doors and encounters, but Kaladin, followers and the camera interpolate between tiles. The D-pad repeats at a consistent animation-driven interval, and sliding the thumb between direction buttons changes direction. Keyboard holds work without waiting for system repeat. Tap-to-walk paths remain available.
+- Contextual object interactions, stores, the forge and companion conversations dismiss when you walk away; cutscenes and game/settings menus remain modal. Chests already award their contents immediately. No B press is required to resume map walking.
+- Combat uses accelerated/decelerated movement, quicker directional reversal, interpolated weapon lunges, buffered attacks, jump buffering, a larger jump arc, hit sparks and brief hit-stop. Core range, charge, parry and directional attacks are preserved.
+- HD character battle art no longer switches to the low-detail fallback based on the equipped weapon. The top-down hero uses the HD walk atlas while exploring. The high-resolution hero is still shared across weapon types; distinct frame-by-frame poses and weapon-in-hand art would require further artwork.
+- Groups fight one after the other in the same encounter. Current HP, Stormlight, stamina, momentum and special cooldowns carry into the next opponent. Victory rewards are granted only after all opponents are defeated.
+- With a recruited active companion, choose Crew assist or Tactics → Crew assist; a selected bridgeman briefly enters with their specific cover, attack, shield or healing action, then exits. No control switching. Shield wall still activates during boss ultimates. Practice yard now offers crew-assist drills rather than tag-team swapping.
+
+### Guided tutorial
+Visit the Training Hall near Gaz. The first spear drill contains 16 gated technique checks, followed by an actual sparring bout: approach, retreat, jump, crouch, standing attack, advancing strike, sweep, aerial strike, dive, rising strike, charge, standing block, low block, jump over sweep, duck high strike, perfect parry. Each step advances only after the technique succeeds, not after elapsed time. Tutorial health and Stormlight are restored on leaving. A completed tutorial can be replayed at the Training Hall without farming its first-time reward.
+
+### Meaningful recruitment
+Teft joins after training; Rock asks for a camp supply bundle; Lopen has a missing satchel on Bridge Approach; Moash challenges you to a safe duel; Skar needs a scout report from the north lookout; Dabbid is stranded in the upper Watchpost and needs a salve; Drehy asks you to defeat the Tower deserter. Talk/Accept task, complete the objective, and return to Invite to crew. Companion objectives appear in Quests. Existing recruited allies stay recruited.
+
+### Character progression
+- Character → Attributes grants one allocation point for each level beyond level 1, including prior levels in older saves. Seven attributes: Strength, Dexterity, Vitality, Endurance, Intellect, Perception and Charisma. Separate from skill points. Three-point milestones enhance charged strikes, recovery or guard efficiency. Reset for 25 spheres.
+- Selected ordinary weapons have minimum STR or DEX requirements to equip; currently equipped old-save gear is retained.
+- Win encounters to gain weapon mastery XP; varied moves, perfect parries and taking no damage boost the technique grade and mastery reward. Each 40 mastery XP adds a rank (up to rank 5) with a small weapon-family damage bonus.
+- Syl's existing level/bond evolution remains. A successful Wind Gust creates a brief opening for an aerial, diving or rising follow-up with increased impact. Radiant Surge remains available when wielding Sylspear.
+
+### Creature variety, loot and economy
+- Four original HD-2D creature designs: basalt burrower, plateau glider, stoneclaw and storm wisp. Their attack rhythms, visual silhouettes and weaknesses differ. Charged attacks, advancing strikes, low attacks, aerial attacks or ranged abilities can exploit different opponents. Rare storm-touched variants offer higher rewards.
+- Every cleared normal enemy drops an appropriate material (iron scrap, fang, shell, membrane, storm dust or gemstone). The Bridge Four forge, also accessible at the quartermaster counter, crafts equipment, enhances ordinary weapons to +3, experiments with combinations to discover recipes, and salvages spare gear. Incorrect experimental recipes do not consume materials. Enhancement is tracked by weapon type/ID, not individual copies.
+- Specialist merchant Vey rotates between the warcamp, North Barracks and Bridge Approach each day; limited daily materials. Buyback protects the last 12 sold items.
+- Guild bounty board offers named hunts and contribution rewards. Repeatable storm-washed salvage deposits appear in some dungeons on even-numbered in-game days. This is a day-based resource event, not a full simulated highstorm.
+- A loss to a field enemy can create a named rival in that region; it becomes stronger on repeat defeats and drops a named weapon when finally defeated. Rare foes can also drop Stormglass Pike, Wardbreaker or Ashfang, each with its own combat modifier.
+
+### Tests and scope
+Verified using the actual HTML-backed simulated DOM and pointer input: all 16 technique checks and final sparring win; map interpolation; walking away from forge; earned recruitment; consecutive waves with persistent resources; temporary assists; actual craft/enhance/experiment/salvage transactions; attribute investment/respec; buyback; bounty rewards; nemesis creation and defeat; named loot and mastery; HD new creature rendering. Previous dungeon paths, story progression, save migration, live attacks, stamina, pause and escape regressions also passed. No physical iPhone or iPad test was available. Animation still uses interpolated original sprites, pose transforms and effects, not a dedicated commercial-quality fighting animation engine. 
+More extensive procedural dungeons, fully branching companion arcs, linked gemstone builds, an evolving barracks and a full dynamic faction/weather simulation are future expansion ideas, not claimed as completed here.
 
 ## V10.5 — Combat expansion
 - **Tag team:** Activate a companion before combat. In party encounters, tap Tag team (or Start/Select → Tag team) and choose a fighter. Each has separate HP, stamina, stats and a weapon. Swapping has a five-second combat-time cooldown. Incoming companions take control immediately; the outgoing fighter leaves a ghosted assist. Teft and Kaladin strike or cover; Rock and Drehy shield; Lopen flanks; Moash breaks armour; Skar provides ranged cover; Dabbid heals. Exhausted fighters automatically give way to another surviving member without an assist. Companions return to full health between encounters. Kaladin retains his campaign health. Solo and guild duels remain one-on-one.
@@ -39,7 +74,7 @@ The Party tab now has its required HTML panel, preventing a runtime error during
 ## Controls
 - Exploration: D-pad or arrows/WASD; A/Enter selects or interacts; B/Escape backs out. Walk past an open regional path to transition. Tap the map to walk toward a tile.
 - Party battle: D-pad moves continuously. Tap A (Space/Enter/E) to strike; hold for at least 0.48 seconds and release to charge. The gold circle shows current reach. Solo duels use the side-view controls described above.
-- In party battles, tap B (Shift/B) to evade. Press within the last 0.30 seconds before a telegraphed hit while in range for a perfect parry. Hold B to guard. Red circles show impact areas. Stamina depletes from strikes and defence and recovers when you disengage.
+- Historical V10.5 party battles used a 2D arena: tap B (Shift/B) to evade. Press within the last 0.30 seconds before a telegraphed hit while in range for a perfect parry. Hold B to guard. Red circles show impact areas. Stamina depletes from strikes and defence and recovers when you disengage.
 - Start or Select opens a paused tactical menu. Choose abilities, healing, combat stances, or Focus/Protect crew commands. Press B or Resume to return. Shard strike is available only with Sylspear or a recovered Shardblade.
 - On phones and touch tablets a unified D-pad and separated A/B buttons remain fixed at the bottom. Larger tablets use larger controls. Keyboard input remains available on desktop.
 
