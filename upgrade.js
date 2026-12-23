@@ -1,7 +1,7 @@
 'use strict';
 /* V10.5: tag teams, staged bosses, Radiant surge and individual combat rhythms. */
 (() => {
-const $id=id=>document.getElementById(id), active=()=>battle?.realtime&&!battle.done, paused=()=>!$('#modal').hidden||document.hidden;
+const $id=id=>document.getElementById(id), active=()=>battle?.realtime&&!battle.done&&!battle.formationCombat, paused=()=>!$('#modal').hidden||document.hidden;
 const weaponData={
  spear:{label:'Spear',range:76,wind:.17,rec:.37,cost:13,move:12,hit:1,arc:.65},
  dagger:{label:'Dagger',range:39,wind:.08,rec:.20,cost:8,move:18,hit:.83,arc:.7},
@@ -413,7 +413,7 @@ function finishDummy(result){
  const b=battle;if(!b||b.done)return;b.done=true;b.result=result;b.rewards={items:{},xp:0,gold:0,skillXP:0,points:0};const saved=s.arenaSnapshot;if(saved){s.hp=saved.hp;s.mp=saved.mp;delete s.arenaSnapshot}clean();renderAll();safeSave();
 }
 function dummyMenu(){
- if(battle)return;openModal('<div class="eyebrow">BRIDGE FOUR · PRACTICE YARD</div><h2>Training dummy</h2><p>Practice safely. No XP, currency, quest progress, health or supplies are gained or lost. Trial crew are available if no one has joined yet.</p><div class="choice-stack"><button data-drill="target"><b>Weapon practice</b> · stationary target</button><button data-drill="tag"><b>Crew assist practice</b> · temporary companion actions</button><button data-drill="boss"><b>Boss simulation</b> · all three phases and crew shield</button></div><button id="dummyCancel" class="quiet wide">Leave</button>');$$('[data-drill]').forEach(el=>el.onclick=()=>{let mode=el.dataset.drill;closeModal();startDummy(mode)});$('#dummyCancel').onclick=closeModal;
+ if(battle)return;openModal('<div class="eyebrow">BRIDGE FOUR · PRACTICE YARD</div><h2>Training dummy</h2><p>Practice turn-based combat safely. No XP, currency, quest progress, health or supplies are gained or lost. A trial crew member is available for formation practice.</p><div class="choice-stack"><button data-drill="target"><b>Weapon practice</b> · stationary target</button><button data-drill="tag"><b>Two-fighter formation practice</b> · companion commands</button><button data-drill="boss"><b>Boss simulation</b> · three phases and guarding</button></div><button id="dummyCancel" class="quiet wide">Leave</button>');$$('[data-drill]').forEach(el=>el.onclick=()=>{let mode=el.dataset.drill;closeModal();startDummy(mode)});$('#dummyCancel').onclick=closeModal;
 }
 function startDummy(mode){
  if(battle||!['target','tag','boss'].includes(mode))return;const hp=s.hp,mp=s.mp;s.arenaSnapshot={hp,mp};s.hp=stats().hp;s.mp=stats().mp;
@@ -673,7 +673,7 @@ const VOICE_LINES={
  syl:'You went back for them, Kaladin. Why did you risk yourself when you could have escaped?',
  kaladin:'They were still alive. I could not leave them behind.',
  syl2:'Then I think I should stay with you. My name is Syl.',
- training:'Grip your spear. Move into reach, then strike. Watch my wind-up and time your defence.',
+ training:'Grip your spear. Choose Guard, then select Strike and its target. Try a heavy blow before you finish the drill.',
  shard:'The plate is cracked. Now strike before it recovers.'
 };
 window.V10VoiceLines=VOICE_LINES;
@@ -683,7 +683,7 @@ closeModal=function(){mapDismissible=false;audio.cancelVoice();clean();oldClose(
 $('#modalClose').onclick=closeModal;
 openModal=function(html){mapDismissible=gameMode==='play'&&!battle&&currentTab==='world'&&!!selected&&(mapDismissible||mapActionDepth>0)&&!html.includes('story-cutscene');audio.cancelVoice();clean();oldOpen(html);let p=$('#modalBody .story-cutscene p, #modalBody .syl-dialogue p');if(p&&p.id!=='bondLine'){let heading=$('#modalBody h2')?.textContent||'';say(p.textContent,/Syl/.test(heading)?'Syl':/Kaladin/.test(heading)?'Kaladin':'Narrator',p)}};
 chapterContact=function(e){if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued){s.chapter1.entered=true;return}oldContact(e)};
-contextData=function(e){let d=oldContext(e);if(!e)return d;if(e.type==='dummy')return {name:'Bridge Four training dummy',desc:'A safe place to practise individual moves, party swaps and boss phases.',actions:[['Practice','dummy']]};if(e.type==='secret'&&!flag(e).open)return {name:'Stone wall',desc:'Ordinary weathered stone.',actions:[['Inspect','inspect']]};if(e.type==='bridgepost')return {name:e.name,desc:s.bridges[e.id]?'The crew bridge has been secured.':'A crossing point. Requires two active bridgemen to deploy.',actions:s.bridges[e.id]?[]:[['Deploy bridge','deploy']]};if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)d.actions.push(['Help survivor','survivor']);if(e.role==='mercy'&&!s.chapter1.mercy)d.actions.push(['Decide','mercy']);if(e.role==='guild')d.actions.unshift(s.chapter1.trained?['Replay full tutorial','trainingReplay']:['Spear training','training']);return d};
+contextData=function(e){let d=oldContext(e);if(!e)return d;if(e.type==='dummy')return {name:'Bridge Four training dummy',desc:'A safe place to practise turn-based attacks, companion commands and boss phases.',actions:[['Practice','dummy']]};if(e.type==='secret'&&!flag(e).open)return {name:'Stone wall',desc:'Ordinary weathered stone.',actions:[['Inspect','inspect']]};if(e.type==='bridgepost')return {name:e.name,desc:s.bridges[e.id]?'The crew bridge has been secured.':'A crossing point. Requires two active bridgemen to deploy.',actions:s.bridges[e.id]?[]:[['Deploy bridge','deploy']]};if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)d.actions.push(['Help survivor','survivor']);if(e.role==='mercy'&&!s.chapter1.mercy)d.actions.push(['Decide','mercy']);if(e.role==='guild')d.actions.unshift(s.chapter1.trained?['Replay full tutorial','trainingReplay']:['Spear training','training']);return d};
 function storyChoice(kind){let cur=s.chapter1;let surv=kind==='survivor';openModal('<div class="eyebrow">CHAPTER I · A CHOICE</div><h2>'+(surv?'A man left behind':'The scavenger')+'</h2><p id="choiceSpeech">'+(surv?VOICE_LINES.survivor:VOICE_LINES.mercy)+'</p><div class="choice-stack">'+(surv?'<button data-decision="aid" '+(!s.bag.potion?'disabled':'')+'>Use a healing salve · save his strength</button><button data-decision="carry">Carry him to shelter · lose 15 HP (minimum 1)</button><button data-decision="leave">Leave him provisions and mark a safe route · 8 spheres</button>':'<button data-decision="spare">Spare him and recover the supplies · +1 salve</button><button data-decision="demand">Demand his spheres · +20 spheres</button>')+'</div><button id="deferChoice" class="quiet wide">Not now</button>');say($('#choiceSpeech').textContent,surv?'Survivor':'Scavenger',$('#choiceSpeech'));$('#deferChoice').onclick=closeModal;$$('[data-decision]').forEach(b=>b.onclick=()=>{let choice=b.dataset.decision;if(surv){if(choice==='aid'&&!takeItem('potion'))return;if(choice==='carry')s.hp=Math.max(1,s.hp-15);if(choice==='leave'){if(s.gold<8){toast('Not enough spheres.');return}s.gold-=8}cur.aid=choice;cur.rescued=true;cur.alignment+=choice==='leave'?1:2;log('Survivor safely sheltered: '+choice+'.')}else{cur.mercy=choice;cur.alignment+=choice==='spare'?2:-1;if(choice==='spare')addItem('potion');else s.gold+=20;log('Decision at the watchpost: '+choice+'.')}closeModal();renderAll();safeSave()})}
 choose=function(e,inspection=false){let previous=selected;oldChoose(e,inspection);if(!e||inspection)return;if(e.type==='npc'||e.type==='merchant'){if(previous!==e)say(npcSpeech(e),e.name,$('#context p'));if(e.id==='watchpost-survivor'&&!s.syl&&!s.chapter1.rescued)storyChoice('survivor');if(e.role==='mercy'&&!s.chapter1.mercy)storyChoice('mercy')}};
 actOn=function(act){let e=selected;if(!e||!near(e))return oldAct(act);if(act==='dummy'){dummyMenu();return}if(act==='survivor'||act==='mercy'){storyChoice(act);return}if(act==='training'||act==='trainingReplay'){training(act==='trainingReplay');return}if(act==='deploy'){if(s.activeParty.length<2){toast('Recruit two active bridgemen first.');return}if(s.bridges[e.id])return;s.bridges[e.id]=true;advanceClock(30,false);fx('door');notice('Bridge Four deployed the crossing.');log('Opened permanent crew bridge.');renderAll();return}if(act==='talk')say(npcSpeech(e),e.name,$('#context p'));oldAct(act)};
@@ -724,11 +724,11 @@ $$('[data-pad]').forEach(el=>{
 });
 
 randomEncounter=function(){if(!isWilderness(s.zone)||s.zone==='ravine'||zone().tiles[s.y]?.[s.x]!=='grass')return false;s.encounterSteps=(s.encounterSteps||0)+1;s.encounterTarget??=rand(10,18);if(s.encounterSteps<s.encounterTarget)return false;s.encounterSteps=0;s.encounterTarget=rand(10,18);let pool=s.level>=3?['bandit','wolf','scout','archer','hunter','burrower','drake','stoneclaw','wisp']:s.level>=2?['bandit','wolf','scout','burrower']:['bandit','wolf','scout'];let id=pool[rand(0,pool.length-1)];let rare=s.level>=3&&Math.random()<.055;startBattle({id:'wild-encounter',type:'enemy',enemy:id,rare,random:true,x:s.x,y:s.y});return true};
-function reveal(){if(!isDungeon(s.zone))return;let memory=s.explored[s.zone]??={};for(let y=s.y-4;y<=s.y+4;y++)for(let x=s.x-4;x<=s.x+4;x++)if(valid(x,y)&&Math.hypot(s.x-x,s.y-y)<=4.5)memory[x+','+y]=true}
+function reveal(){if(window.BridgeExplore)return window.BridgeExplore.reveal();if(!isDungeon(s.zone))return;let memory=s.explored[s.zone]??={};for(let y=s.y-4;y<=s.y+4;y++)for(let x=s.x-4;x<=s.x+4;x++)if(valid(x,y)&&Math.hypot(s.x-x,s.y-y)<=4.5)memory[x+','+y]=true}
 // Insight is a passive detection skill. It never reveals or opens a secret by itself.
 function secretInsightVisible(e,z){
  const rank=rankOf('insight');
- if(!rank||e.type!=='secret'||!live(e)||flag(e).revealed||flag(e).open)return false;
+ if(!rank||e.concealedRoom||e.type!=='secret'||!live(e)||flag(e).revealed||flag(e).open)return false;
  if(isDungeon(z.id)&&!s.explored?.[z.id]?.[e.x+','+e.y])return false;
  return Math.hypot(s.x-e.x,s.y-e.y)<=Math.min(rank,3)+1;
 }
@@ -858,7 +858,7 @@ const ATTRIBUTES={
 };
 function attrPoints(){return Math.max(0,s.level-1-Object.values(s.attributes||{}).reduce((a,b)=>a+b,0))}
 function attributeMenu(){
- if(battle)return;s.attributes??={};openModal('<div class="eyebrow">CHARACTER DEVELOPMENT</div><h2>Attributes · '+attrPoints()+' available</h2><p>Each level beyond Lv. 1 grants one attribute point, separate from skill points.</p><div class="attribute-list">'+Object.entries(ATTRIBUTES).map(([id,[name,desc]])=>'<div class="attribute-row"><div><b>'+name+' · '+(s.attributes[id]||0)+'</b><small>'+desc+'</small></div><button data-attribute="'+id+'" '+(!attrPoints()?'disabled':'')+'>+</button></div>').join('')+'</div><button id="attributeReset" class="quiet wide" '+(!Object.values(s.attributes).some(Boolean)||s.gold<25?'disabled':'')+'>Reset attributes · 25 spheres</button><button id="attributeDone" class="primary wide">Done</button>');
+ if(battle&&!battle.done)return;s.attributes??={};openModal('<div class="eyebrow">CHARACTER DEVELOPMENT</div><h2>Attributes · '+attrPoints()+' available</h2><p>Each level beyond Lv. 1 grants one attribute point, separate from skill points.</p><div class="attribute-list">'+Object.entries(ATTRIBUTES).map(([id,[name,desc]])=>'<div class="attribute-row"><div><b>'+name+' · '+(s.attributes[id]||0)+'</b><small>'+desc+'</small></div><button data-attribute="'+id+'" '+(!attrPoints()?'disabled':'')+'>+</button></div>').join('')+'</div><button id="attributeReset" class="quiet wide" '+(!Object.values(s.attributes).some(Boolean)||s.gold<25?'disabled':'')+'>Reset attributes · 25 spheres</button><button id="attributeDone" class="primary wide">Done</button>');
  $$('[data-attribute]').forEach(el=>el.onclick=()=>{if(!attrPoints())return;let id=el.dataset.attribute;s.attributes[id]=(s.attributes[id]||0)+1;saveVitals();renderInventory();attributeMenu()});
  $('#attributeReset').onclick=()=>{if(s.gold<25)return;s.gold-=25;s.attributes={};saveVitals();renderInventory();attributeMenu()};$('#attributeDone').onclick=closeModal
 }
@@ -911,5 +911,5 @@ for(let [z,id,x,y] of salvageCaches)placeNear(world[z],id,'stormcache',x,y,{name
 const beforeCacheLive=live;live=function(e){if(e.type==='stormcache')return s.day>=2&&s.day%2===0&&s.stormCaches?.[e.id]!==s.day;return beforeCacheLive(e)};
 const beforeCacheContext=contextData;contextData=function(e){if(e?.type==='stormcache')return {name:e.name,desc:'A deep fissure has deposited unusual minerals after the recent storm. The deposit replenishes on later storm days.',actions:[['Recover materials','stormcache']]};return beforeCacheContext(e)};
 const beforeCacheAct=actOn;actOn=function(act){if(act==='stormcache'&&selected?.type==='stormcache'&&near(selected)&&live(selected)){s.stormCaches??={};s.stormCaches[selected.id]=s.day;addItem('gem');addItem('storm_dust',2);log('Recovered storm-washed gems and dust.');notice('Storm salvage recovered');selected=null;fx('loot');renderAll();return}return beforeCacheAct(act)};
-window.addEventListener('pagehide',clean);showTitle();
+window.BridgeTraining={finishPractice,finishDummy};window.addEventListener('pagehide',clean);showTitle();
 })();

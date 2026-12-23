@@ -1,3 +1,38 @@
+# BRIDGE FOUR V12 — Bonds, Beasts & Battle Mastery
+
+A cumulative GitHub Pages release. This contains the complete V11 campaign and the V10.6 recruitment, quests, crafting and dungeons; no intervening deployment is required. All V12 changes take precedence over older release notes below.
+
+## Installation / existing saves
+1. Back up your original GitHub repository/branch and keep the V11 ZIP. Extract this ZIP.
+2. Upload **the contents** (index.html, style.css, scripts and the assets directory) into your existing GitHub Pages repository. Do not upload a containing folder unless Pages is configured for it.
+3. Open the Pages URL and refresh. V12 uses its own localStorage slot prefix. On the same origin, an existing campaign is offered for migration when the corresponding V12 slot is empty; continuing saves a separate V12 copy. Earlier saves are not overwritten. Different origins/devices do not share localStorage. Previously spent weapon-enhancement ranks migrate to iron materials rather than carrying forward the retired rank mechanic.
+4. On iPad use the top tabs or START; B returns to the map. A selects, directional keys move/cycle. Tap a nearby character to open its actions, or approach then press A. Recruitment and quest acceptance use a short Yes/No dialogue. V12 places HP and SL above the map; the ellipsis menu contains the belt, Spren journal, regional map, game settings and log.
+
+## Battle
+Allied rear-facing art and a diagonal two-on-two formation; distinct companion sprites, animated strike/cast movement, basic floating impact indicators, and Syl when bonded. One action per active fighter per round. Commands: Strike (weapon family and activated attacks), Defend (guard, evade, parry, counter, protect, taunt), Tactics (heal, focus, cleanse, rally, retreat and fabrials), Syl (only when available), Switch Ally (consumes the outgoing companion's action), Combo (requires 100 energy and both actions). Choose a target by touching the sprite or selecting a target button. Tap an enemy outside target selection to inspect discovered data. No pre-confirmation damage preview.
+Speed includes equipment encumbrance and Strength; action priority and temporary statuses also matter. Defence/armour integrity, weak/resisted attacks, critical hits, guard interception, status effects, combo energy, boss phases, elite traits, tactical adaptation and party reserves. No burning or hard stun status. Bleeding, venom, stagger, exposed, weakened, seal, disorientation etc. have bounded durations. A battle displays the resolving order. All equipment and proficiency stats are balancing starting values, not final tuned values.
+
+## Gear & forge
+Six slots: main hand, off-hand, helmet, body, feet, accessory. Shield or dagger off-hand; bow/crossbow/great weapons occupy both. One socket per item, only Rare/Epic/Legendary. Common/uncommon have no sockets. Socketed weapons/gear can be evolved without losing their socket. Common (white), uncommon (green), rare (blue), epic (purple), legendary (orange), modest attack scaling. Legendary is Shardforged. No +1/+2/+3 enhancement mechanic in V12.
+At the smith/quartermaster choose Forge: craft, evolve, socket/extract, fabrials, restore, salvage, experiment. Restore rare infusion/resonance apparatus recovered from deep expeditions to unlock Epic/Legendary evolution. Conventional and legacy recipes are available; experiments discover exact combinations without consuming incorrect mixes. Restore Shardplate integrity with Storm dust; full plate requires helmet/body/boots. Evolved gear has its own per-item ID, not a shared global enhancement rank. Five matching gear pieces unlock the Shardforged/Storm-infused set benefit; two-handed items are one piece. Equip gear for companions via Party > Develop > Equipment.
+
+## Spren & gemstone system
+Seek Spren via exploration (or ellipsis > Seek Spren) in the right habitat. D/C/B/A/S trials track specific tactical actions, wins and elite encounters; S also requires a deep sanctum. A successful trial remains complete after failed attunement. Discover eight affinities (Wind, Dark, Stone, Life, Storm, Light, Frost, Gravity). Gemstones correspond to affinities: sapphire, amethyst, jasper, emerald, diamond, sunstone, moonstone, obsidian. Common/uncommon/rare gemstone materials drop in combat and deep expeditions.
+The Sprenkeeper's Belt has six slots: insert ordinary gemstones, bond a discovered Spren of the matching element after completing a trial, then socket into equipment via forge. Failed attunement consumes the gemstone, except preservation skill. Repeat sightings permit another trial and repeat acquisition. Extracting a Spren gemstone requires an empty belt slot. Empty loose gemstone materials do not occupy belt slots. Belt contents provide no combat bonus. Rare/Epic sockets grant passive stats; Legendary Spren-infused sockets awaken the paired elemental blessing and enemy status. Matching gems amplify passive contributions; highest ranked matching Legendary Spren determines active affinity, and resonance amplifies its potency by 5% per additional matching socket. One active elemental affinity per character. Each Spren earns bond XP with victories.
+Base bonding probabilities (D/C/B/A/S):
+- Common: 100/66/33/10/5%.
+- Uncommon: 100/75/50/25/10%.
+- Rare: 100/100/75/50/25%.
+The Spren Attunement skill gives +15/+25/+35% relative probability (capped at 100), displayed both as bonus and final likelihood. Spirit Sight, Gem Preservation, Deep Resonance, Shared Affinity, Elemental Mastery, Efficient Infusion and Perfect Resonance form the fourth skill tree; advanced tiers require additional earned bonds. Syl has a separate story bond/evolution tree.
+
+## Character & storyline
+Active offensive loadout, passive slots, three class specialisations each (level 6 and guild duel requirement), companion skill points, equipment, bonds and weapon/technique proficiency. Companion Moash automatically joins following the Syl bond if not already recruited, then a later broken-oath event becomes available after level 6 and shared victories. This is an original campaign branch; the existing individual recruitment quests remain for other allies.
+ 
+## Dungeons and discovery
+Original expanded multi-floor dungeons, hidden chambers, companion recruitment objectives, guild, field contracts and merchants remain. At Training Hall choose Resonance Vaults for five seeded procedural floors, Standard, Elite, or Restricted Healing modifiers. Defeat each patrol before descending. Guardian victory grades an expedition based on clear, optional caches, weaknesses, survival and damage; bonus loot and forge apparatus. Existing terminal sanctum boss victories also record a dungeon grade. New Elite bounty hunts are available at the Training Hall alongside the existing bounty board. Bestiary records encountered enemies, kills, revealed weakness and resistance.
+
+## Validation
+Syntax checked all JS; a Node VM with a lightweight DOM/canvas stand-in was used to load all scripts, initialise saves and menus, resolve a multi-enemy formation battle through victory, evolve gear to Legendary, and validate affinity and probabilities. The local Chromium executable was unavailable, so full browser/iPad touch and visual QA was not completed. Sprites are pose-based with animation effects, not separate hand-animated frames for each weapon or attack. New balance values are intentionally initial playtest values. Test on a copy or keep V11 available before deploying over your normal Pages URL.
 # Bridge Four V10.6 — Fluid duels, crew stories & the forge
 
 An unofficial, original fan adventure with HD-2D-inspired art. This is a static HTML/JavaScript game; nothing runs on a server except ordinary GitHub Pages hosting.
@@ -96,3 +131,58 @@ V10.4 tests verified all 27 unique rendered item icons, rarity styling hooks, th
 V10.3 tests exercised actual HTML controls and simulated pointer events for all directional attacks, jump, crouch, block, training victory, Syl combo success/wrong input/timeout, boss-ultimate crew shield, and existing exploration/Insight functionality. Rendering was visually inspected. No physical iPhone/iPad test was available.
 V10.2 tests verified the actual Insight skill button and tier gate, rendered purple light only on the secret wall, rank-dependent detection range, fog exclusion, manual inspection and save migration. The V10.1 combat and progression regression tests also passed.
 Tests using the real HTML structure and simulated pointer/click events exercised training victory without forced damage, direct attacks, A/B, held D-pad movement, guard, pause, retreat and Party navigation. Additional game simulation tests exercised new-game progression, trial gating, dungeon pathfinding, bridge passability, Party navigation, live attack and stamina, tactical pause, retreat and save migration. A real iOS Safari device/full live browser was not available in the development environment. Weapon animation and audio balancing are an initial playable pass, and difficulty may need tuning with actual play.
+
+---
+
+## Version 11.0 — Formation Battles & Deep Expeditions
+
+This release replaces real-time combat with a turn-based formation engine.
+Existing original HD-2D artwork, equipment, skills, companion recruitment,
+crafting, audio settings and campaign story progression are retained.
+
+### How to fight
+- Choose one command for Kaladin, select a target if needed, then choose a command for the
+  active companion (if available). The round resolves in speed order.
+- Guard has priority. Heavy, quick, low and rising strikes have different advantages.
+  Weapon shapes, learned skills, shard attacks and Stormlight still affect damage.
+- Two allies and two enemies can be active at once. Enemy reserves fill vacated slots
+  during the round but do not attack until the next round. A defeated ally can be replaced
+  by an available reserve; Kaladin passing out ends the encounter.
+- Loot and XP are awarded once after the entire group is defeated. Companion health persists
+  between encounters and recovers at rest sites. The first active Party companion joins Kaladin.
+- Guard when a boss charges its ultimate. Some encounters retain scout-protection
+  objectives. The Training Hall's spear tutorial teaches the new turn-based commands.
+- A/Enter: confirm; B/Escape: undo the current selection; directions: select commands; START:
+  encounter info or adventure menu. Click/tap buttons or an enemy sprite when choosing targets.
+- At victory, press START or the equipment button to review equipment, skills, party or quests.
+  B from a tab returns to the rewards. Continue returns to the map. Rewards cannot be claimed twice.
+
+### Dungeon exploration
+- Five dungeon sites now have three floors each (15 floors total). Existing floors have
+  large eastern wings, additional rooms, alternate corridors, patrols and caches. The Chasm
+  Warrens, Ancient Cistern, Buried Storm Shelter and Greatshell Nest each gained a third floor.
+- Stairs to deeper levels are in distant chambers. Visit a floor once to unlock it at
+  that dungeon's surface entrance. Unvisited floors remain locked.
+- Darkness uses line-of-sight discovery. Concealed chambers are solid map cells
+  until a plain wall is inspected. Neither the hidden room nor its loot is drawn before
+  opening. An opened secret persists on the current save slot.
+- The Training Hall offers two new multi-stage expedition contracts, The Lost Cartographers
+  and Echoes Beneath the Shelter, with clues, choices, return visits, a guardian encounter,
+  materials, contribution and sphere rewards.
+
+### Install / update
+1. Back up your current repository and keep your original ZIP.
+2. Extract this ZIP. Upload **the contents**, including the assets directory and
+   campaign11.js, into the repository root (replace matching files).
+3. Commit the changes. Keep GitHub Pages pointed at the same branch/root.
+4. Open the existing Pages URL; refresh after deployment. The existing localStorage save-slot
+   prefix is unchanged, so saves on that same origin should remain available. New rooms, floor
+   unlocks and contracts are stored within the same slot.
+5. If updating a home-screen web app, close it and reopen after refreshing in Safari.
+
+Validation: Node syntax checks and a simulated DOM/JS gameplay harness verified battle
+initialization, three-enemy reinforcement and reward aggregation, switching into inventory and
+returning to victory, routes to every down stair, secret opening and floor-unlock menus.
+A real-device/touch or browser rendering playthrough has not been completed; balance and visual
+placement may need tuning after use on iPhone/iPad. Original assets are retained; the new
+formation presentation is not a copy of another game's visual interface.
